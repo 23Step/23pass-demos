@@ -1,0 +1,156 @@
+worker_processes auto;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+  worker_connections 1024;
+}
+
+http {
+  include /etc/nginx/mime.types;
+  default_type application/octet-stream;
+
+  sendfile on;
+  keepalive_timeout 65;
+  server_tokens off;
+  client_max_body_size 64k;
+
+  client_body_temp_path /tmp/nginx-client-body;
+  proxy_temp_path /tmp/nginx-proxy;
+  fastcgi_temp_path /tmp/nginx-fastcgi;
+  uwsgi_temp_path /tmp/nginx-uwsgi;
+  scgi_temp_path /tmp/nginx-scgi;
+
+  access_log /dev/stdout;
+
+  map $http_x_forwarded_proto $p23_forwarded_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+  }
+
+  upstream opsdeck_upstream {
+    server 127.0.0.1:8081;
+    keepalive 16;
+  }
+
+  server {
+    listen __PORT__;
+    server_name _;
+
+    location = /health {
+      access_log off;
+      proxy_pass http://opsdeck_upstream;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_set_header Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Proto $p23_forwarded_proto;
+      proxy_set_header X-23Pass-Origin-Secret "";
+      proxy_set_header X-23Pass-Verified "0";
+      proxy_set_header X-23Pass-Decision "bypass_path";
+      proxy_set_header X-23Pass-Country "XX";
+      proxy_set_header X-23Pass-Break-Glass "";
+      proxy_set_header X-23Pass-Break-Glass-Code "";
+      proxy_set_header X-23Pass-Proxy-Engine "nginx-standby";
+      add_header X-23Pass-Proxy-Engine "nginx-standby" always;
+    }
+
+    location = /api/health {
+      access_log off;
+      proxy_pass http://opsdeck_upstream;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_set_header Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Proto $p23_forwarded_proto;
+      proxy_set_header X-23Pass-Origin-Secret "";
+      proxy_set_header X-23Pass-Verified "0";
+      proxy_set_header X-23Pass-Decision "bypass_path";
+      proxy_set_header X-23Pass-Country "XX";
+      proxy_set_header X-23Pass-Break-Glass "";
+      proxy_set_header X-23Pass-Break-Glass-Code "";
+      proxy_set_header X-23Pass-Proxy-Engine "nginx-standby";
+      add_header X-23Pass-Proxy-Engine "nginx-standby" always;
+    }
+
+    location = /__23pass/callback {
+      __ORIGIN_SECRET_GUARD__
+      default_type application/json;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Cache-Control "no-store" always;
+      add_header X-23Pass-Proxy-Engine "nginx-standby" always;
+      return 503 '{"error":"sidecar_unconfigured","message":"23pass-authd sidecar is not configured on this instance."}';
+    }
+
+    # Fail closed on protected tool routes while sidecar keys are not configured
+    location ~ ^/(grafana|jenkins|pgadmin|bastion)(/|$) {
+      __ORIGIN_SECRET_GUARD__
+      default_type application/json;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+      add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+      add_header Cache-Control "no-store" always;
+      add_header X-23Pass-Proxy-Engine "nginx-standby" always;
+      return 503 '{"error":"sidecar_unconfigured","message":"Protected route closed while 23pass-authd sidecar is in standby."}';
+    }
+
+    location ~ ^/api/(grafana/metrics|jenkins|pgadmin|bastion)(/|$) {
+      __ORIGIN_SECRET_GUARD__
+      default_type application/json;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+      add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+      add_header Cache-Control "no-store" always;
+      add_header X-23Pass-Proxy-Engine "nginx-standby" always;
+      return 503 '{"error":"sidecar_unconfigured","message":"Protected API closed while 23pass-authd sidecar is in standby."}';
+    }
+
+    location / {
+      __ORIGIN_SECRET_GUARD__
+      proxy_pass http://opsdeck_upstream;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_set_header Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Proto $p23_forwarded_proto;
+      proxy_set_header X-23Pass-Origin-Secret "";
+
+      # Even in standby mode, strip every spoofable client X-23Pass-* header and never trust client country headers
+      proxy_set_header X-23Pass-Verified "0";
+      proxy_set_header X-23Pass-Decision "standby_unconfigured";
+      proxy_set_header X-23Pass-User-Id "";
+      proxy_set_header X-23Pass-Lane "";
+      proxy_set_header X-23Pass-Strength "";
+      proxy_set_header X-23Pass-Hardware-Key "0";
+      proxy_set_header X-23Pass-Country "XX";
+      proxy_set_header X-23Pass-Route "standby";
+      proxy_set_header X-23Pass-Break-Glass "";
+      proxy_set_header X-23Pass-Break-Glass-Code "";
+      proxy_set_header X-23Pass-Monitor-Would-Gate "0";
+      proxy_set_header X-23Pass-Fail-Open "";
+      proxy_set_header X-23Pass-Fail-Open-Reason "";
+      proxy_set_header X-23Pass-Proxy-Engine "nginx-standby";
+
+      add_header X-23Pass-Proxy-Engine "nginx-standby" always;
+    }
+
+    location @pass23_origin_forbidden {
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Cache-Control "no-store" always;
+      default_type application/json;
+      return 403 '{"ok":false,"error":"origin_auth_required","message":"Direct origin access is forbidden."}';
+    }
+
+    location @pass23_origin_misconfigured {
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Cache-Control "no-store" always;
+      default_type application/json;
+      return 503 '{"ok":false,"error":"origin_auth_misconfigured","message":"Origin authentication misconfigured."}';
+    }
+  }
+}

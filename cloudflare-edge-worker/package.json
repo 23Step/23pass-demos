@@ -1,0 +1,30 @@
+{
+  "name": "@23pass/demo-cloudflare-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "23Pass Cloudflare Worker Edge Route Guard Proxy (createCloudflareWorkerHandler) fronting a zero-SDK origin on demo-cloudflare.23pass.com.au",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "main": "./dist/index.js",
+  "scripts": {
+    "dev": "wrangler dev --port 8792",
+    "deploy": "wrangler deploy",
+    "deploy:dry-run": "wrangler deploy --dry-run",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@23pass/node": "^2.6.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250501.0",
+    "@types/node": "^22.15.0",
+    "jose": "^6.0.11",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "wrangler": "4.176.0"
+  }
+}

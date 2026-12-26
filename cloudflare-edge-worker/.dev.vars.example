@@ -1,0 +1,6 @@
+# Copy to `.dev.vars` (gitignored) for local `wrangler dev` testing
+PASS23_SITE_KEY=pk_test_local_demo_cloudflare
+PASS23_SECRET_KEY=sk_test_local_demo_cloudflare
+ORIGIN_SHARED_SECRET=local-dev-origin-shared-secret
+UPSTREAM_ORIGIN=http://127.0.0.1:8791
+PASS23_AUTH_ORIGIN=http://127.0.0.1:8788

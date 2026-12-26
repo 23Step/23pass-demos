@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pass23-demo-cloudflare",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.25
+    }
+  },
+  "vars": {
+    "DEMO_HOSTNAME": "demo-cloudflare.example.com",
+    "PASS23_AUTH_ORIGIN": "https://auth.23pass.com",
+    "PASS23_SITE_KEY": "pk_live_replace_me",
+    "UPSTREAM_ORIGIN": "https://your-origin.example.com"
+  }
+  // Configure your own Custom Domain route when deploying to your Cloudflare zone:
+  // "routes": [
+  //   { "pattern": "demo-cloudflare.example.com", "custom_domain": true }
+  // ]
+  //
+  // Secrets (NEVER committed — set via `wrangler secret put`):
+  //   - `npx wrangler secret put PASS23_SECRET_KEY` (23Pass tenant secret key from https://app.23pass.com.au)
+  //   - `npx wrangler secret put ORIGIN_SHARED_SECRET` (shared secret matching PASS23_ORIGIN_SHARED_SECRET on your origin)
+}
