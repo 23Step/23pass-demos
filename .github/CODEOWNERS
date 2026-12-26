@@ -1,0 +1,3 @@
+# Every change to this public demo repository requires code-owner review before
+# it can be promoted to main and picked up by the private deployment pipeline.
+* @KonradJanica

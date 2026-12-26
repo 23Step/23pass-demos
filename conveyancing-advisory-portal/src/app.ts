@@ -83,8 +83,9 @@ const MAX_DEMO_SESSIONS = 500;
 const MAX_STANDARD_BODY_BYTES = 64 * 1024; // 64 KB cap for JSON/form POST bodies
 const MAX_VAULT_CREATE_BODY_BYTES = 16 * 1024; // 16 KB cap (synthetic server-generated PDF templates only)
 const DEMO_CREATE_RATE_WINDOW_MS = 10 * 60 * 1000;
-const DEMO_CREATE_RATE_MAX = 12;
-const DEMO_CREATE_GLOBAL_RATE_MAX = 60;
+const DEMO_CREATE_RATE_MAX = 5;
+const DEMO_CREATE_GLOBAL_RATE_MAX = 25;
+const DEMO_RATE_BUCKET_CAP = 5000;
 const DEMO_PROXY_RATE_MAX = 60;
 const DEMO_PROXY_GLOBAL_RATE_MAX = 300;
 const DEMO_ACTION_RATE_MAX = 30;
@@ -655,9 +656,18 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
     globalRateBuckets.set(scope, globalRecent);
     recent.push(now);
     createRateBuckets.set(key, recent);
-    if (createRateBuckets.size > 500) {
-      const oldest = createRateBuckets.keys().next().value;
-      if (oldest !== undefined) createRateBuckets.delete(oldest);
+    if (createRateBuckets.size > DEMO_RATE_BUCKET_CAP) {
+      for (const [bucketKey, timestamps] of createRateBuckets.entries()) {
+        const latest = timestamps[timestamps.length - 1] ?? 0;
+        if (now - latest >= DEMO_CREATE_RATE_WINDOW_MS) {
+          createRateBuckets.delete(bucketKey);
+        }
+      }
+      while (createRateBuckets.size > DEMO_RATE_BUCKET_CAP) {
+        const oldest = createRateBuckets.keys().next().value;
+        if (oldest === undefined) break;
+        createRateBuckets.delete(oldest);
+      }
     }
     return true;
   }
@@ -891,6 +901,15 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
           applySecurityHeaders(c);
           return c.json({ ok: false, error: 'csrf_origin_mismatch' }, 403);
         }
+      } else if (
+        !config.allowInsecureLocalCookie &&
+        (pathname.startsWith('/api/identity/') ||
+          pathname.startsWith('/api/verify-desk/') ||
+          pathname.startsWith('/api/doc-vault/') ||
+          pathname.startsWith('/api/actions/'))
+      ) {
+        applySecurityHeaders(c);
+        return c.json({ ok: false, error: 'csrf_origin_required' }, 403);
       } else if (
         c.req.header('Cookie') &&
         /^mozilla\//i.test(c.req.header('User-Agent') ?? '')
@@ -1745,8 +1764,8 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
     const expiresInMinutes = clampInt(
       readNumAny(body, ['expiresInMinutes', 'expires_in_minutes']),
       5,
-      120,
-      60,
+      30,
+      30,
     );
 
     const reqUrl = new URL(c.req.url);

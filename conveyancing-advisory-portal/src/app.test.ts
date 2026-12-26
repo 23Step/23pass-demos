@@ -101,7 +101,10 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     const actionRes = await app.fetch(
       new Request('https://demo.23pass.com.au/api/actions/home-loan', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://demo.23pass.com.au',
+        },
         body: JSON.stringify({
           applicantName: 'Olivia Henderson',
           email: 'olivia@example.com.au',
@@ -112,10 +115,22 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     );
     assert.equal(actionRes.status, 503);
 
-    const identityUnconf = await app.fetch(
+    const identityNoOrigin = await app.fetch(
       new Request('https://demo.23pass.com.au/api/identity/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'document_selfie' }),
+      }),
+    );
+    assert.equal(identityNoOrigin.status, 403);
+
+    const identityUnconf = await app.fetch(
+      new Request('https://demo.23pass.com.au/api/identity/sessions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://demo.23pass.com.au',
+        },
         body: JSON.stringify({ type: 'document_selfie' }),
       }),
     );
@@ -324,10 +339,13 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
           verificationMode: 'biometric_only',
           allowedCountries: ['*'],
           clientReferenceId: 'HCA-FIRB-1',
+          expiresInMinutes: 120,
         }),
       }),
     );
     assert.equal(idCreate.status, 201);
+    const idCall = upstreamCalls.find((c) => c.url.endsWith('/api/v1/identity/sessions'));
+    assert.equal(idCall?.body?.expires_in_minutes, 30);
     const setCookie = idCreate.headers.get('Set-Cookie') ?? '';
     assert.ok(setCookie.includes('__Host-demo_sid='));
     const cookieA = setCookie.split(';')[0]!;
@@ -356,7 +374,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     const bsbCreate = await app.fetch(
       new Request('https://demo.23pass.com.au/api/verify-desk/requests', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://demo.23pass.com.au',
+          Cookie: cookieA,
+        },
         body: JSON.stringify({
           kind: 'bsb_verify',
           actionSummary: 'Confirm conveyancing BSB',
@@ -375,7 +397,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     const customPdfRes = await app.fetch(
       new Request('https://demo.23pass.com.au/api/doc-vault/links', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://demo.23pass.com.au',
+          Cookie: cookieA,
+        },
         body: JSON.stringify({
           mode: 'file_drop',
           title: 'Custom PDF',
@@ -388,7 +414,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     const evilWrap = await app.fetch(
       new Request('https://demo.23pass.com.au/api/doc-vault/links', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://demo.23pass.com.au',
+          Cookie: cookieA,
+        },
         body: JSON.stringify({
           mode: 'url_wrapper',
           title: 'Bad Redirect',
@@ -401,7 +431,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     const vaultCreate = await app.fetch(
       new Request('https://demo.23pass.com.au/api/doc-vault/links', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://demo.23pass.com.au',
+          Cookie: cookieA,
+        },
         body: JSON.stringify({ mode: 'file_drop', title: 'Settlement Pack' }),
       }),
     );
@@ -427,7 +461,10 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     const hugeBody = await app.fetch(
       new Request('https://demo.23pass.com.au/api/actions/home-loan', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://demo.23pass.com.au',
+        },
         body: JSON.stringify({ applicantName: 'A'.repeat(70 * 1024) }),
       }),
     );
@@ -436,7 +473,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     const phishRes = await app.fetch(
       new Request('https://demo.23pass.com.au/api/verify-desk/requests', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://demo.23pass.com.au',
+          Cookie: cookieA,
+        },
         body: JSON.stringify({
           kind: 'caller_verify',
           actionSummary: 'Click https://evil.example/reset now',
@@ -444,6 +485,34 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
       }),
     );
     assert.equal(phishRes.status, 400);
+
+    // Tight per-IP rate limit: 5 creations allowed per 10 min (1 already used above; 4 more succeed, 6th returns 429)
+    for (let i = 0; i < 4; i++) {
+      const okRateRes = await app.fetch(
+        new Request('https://demo.23pass.com.au/api/identity/sessions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://demo.23pass.com.au',
+            Cookie: cookieA,
+          },
+          body: JSON.stringify({ type: 'document_selfie' }),
+        }),
+      );
+      assert.equal(okRateRes.status, 201);
+    }
+    const rateLimitedRes = await app.fetch(
+      new Request('https://demo.23pass.com.au/api/identity/sessions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://demo.23pass.com.au',
+          Cookie: cookieA,
+        },
+        body: JSON.stringify({ type: 'document_selfie' }),
+      }),
+    );
+    assert.equal(rateLimitedRes.status, 429);
   });
 
   it('generates valid synthetic Conveyancing & Tax PDF 1.4 documents and escapes HTML', () => {

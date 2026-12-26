@@ -284,9 +284,9 @@ export function renderIdentityPage(
             <div class="scb-field">
               <label for="id-exp">Expiry Window</label>
               <select id="id-exp" name="expiresInMinutes">
+                <option value="10">10 minutes</option>
                 <option value="15">15 minutes</option>
-                <option value="30">30 minutes</option>
-                <option value="60" selected>60 minutes</option>
+                <option value="30" selected>30 minutes</option>
               </select>
             </div>
           </div>
@@ -448,7 +448,7 @@ export function renderIdentityPageScript(
         var emailLock = emailLockEl ? emailLockEl.value : 'off';
         var minAgeRaw = minAgeEl ? minAgeEl.value : '';
         var clientReferenceId = refEl ? refEl.value.trim() : '';
-        var expiresInMinutes = expEl ? Number(expEl.value || 60) : 60;
+        var expiresInMinutes = expEl ? Number(expEl.value || 30) : 30;
 
         var countries =
           countryPreset === 'GLOBAL'
