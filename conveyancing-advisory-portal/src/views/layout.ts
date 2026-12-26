@@ -1,0 +1,531 @@
+import type { Pass23RequestContext } from '@23pass/node';
+import type { DemoPortalConfig } from '../config.js';
+
+export interface PolicySummaryView {
+  synced: boolean;
+  mode: string | null;
+  routeStrategy: string | null;
+  gatePolicy: string | null;
+  minIdentityStrength: string | null;
+  sessionTtlDays: number | null;
+  blockAuVpns: boolean | null;
+  protectedRoutesCount: number;
+  bypassPathsCount: number;
+  jwksKeyCount: number;
+  geoLookupEnabled: boolean;
+  etag: string | null;
+  updatedAt: string | null;
+}
+
+export interface PageRenderOptions {
+  title: string;
+  activeNav:
+    | 'home'
+    | 'banking'
+    | 'statements'
+    | 'transfers'
+    | 'vault'
+    | 'biometric'
+    | 'biometric-standard'
+    | 'email-locked'
+    | 'identity'
+    | 'actions'
+    | 'verify-desk'
+    | 'doc-vault'
+    | 'api-lab'
+    | 'setup';
+  config: DemoPortalConfig;
+  pass23: Pass23RequestContext | null;
+  policySummary: PolicySummaryView;
+  bodyHtml: string;
+  extraHead?: string;
+  extraScripts?: string;
+  cspNonce?: string;
+}
+
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function maskUserId(userId?: string): string {
+  if (!userId) return '—';
+  if (userId.length <= 12) return userId;
+  return `${userId.slice(0, 6)}…${userId.slice(-4)}`;
+}
+
+function decisionMeta(
+  pass23: Pass23RequestContext | null,
+  isConfigured: boolean,
+): { label: string; tone: 'green' | 'blue' | 'amber' | 'slate' } {
+  if (!isConfigured) {
+    return { label: 'Awaiting 23Pass Keys', tone: 'amber' };
+  }
+  if (!pass23) {
+    return { label: 'Public Passthrough', tone: 'slate' };
+  }
+  switch (pass23.decision) {
+    case 'verified_cookie':
+      return { label: 'Verified Cookie (<0.1 ms AES-256-GCM)', tone: 'green' };
+    case 'domestic_fastpath':
+      return { label: 'Domestic AU Fast-Path (<0.1 ms)', tone: 'blue' };
+    case 'bypass_path':
+      return { label: 'Bypass Path', tone: 'slate' };
+    case 'ip_allowlist':
+      return { label: 'IP Allowlist', tone: 'blue' };
+    case 'verified_bot':
+      return { label: 'Verified Bot', tone: 'blue' };
+    case 'monitor_would_gate':
+      return { label: 'Monitor Mode (Would Gate)', tone: 'amber' };
+    case 'fail_open':
+      return { label: 'Fail-Open Standby', tone: 'amber' };
+    case 'unmatched_passthrough':
+    default:
+      return { label: 'Public Route (0 ms Passthrough)', tone: 'slate' };
+  }
+}
+
+export function renderLayout(opts: PageRenderOptions): string {
+  const { config, pass23, policySummary } = opts;
+  const nonceAttr = opts.cspNonce ? ` nonce="${escapeHtml(opts.cspNonce)}"` : '';
+  const stampedExtraHead =
+    opts.extraHead && nonceAttr
+      ? opts.extraHead.replace(/<script(\s|>)/gi, `<script${nonceAttr}$1`)
+      : (opts.extraHead ?? '');
+  const stampedExtraScripts =
+    opts.extraScripts && nonceAttr
+      ? opts.extraScripts.replace(/<script(\s|>)/gi, `<script${nonceAttr}$1`)
+      : (opts.extraScripts ?? '');
+  const meta = decisionMeta(pass23, config.isConfigured);
+  const countryLabel = pass23?.country && pass23.country !== 'XX' ? pass23.country : 'Unknown';
+  const asnLabel = pass23?.asn ? `AS${pass23.asn}` : 'ASN —';
+  const routeLabel = pass23?.route ?? 'public';
+  const strengthLabel = pass23?.verified
+    ? `${(pass23.strength ?? 'standard').toUpperCase()} · ${pass23.lane ?? 'verified'}`
+    : 'No active session cookie';
+
+  const navItems: Array<{ id: PageRenderOptions['activeNav']; href: string; label: string; tag?: string }> = [
+    { id: 'home', href: '/', label: 'Overview' },
+    { id: 'banking', href: '/banking/accounts', label: 'Client Matters', tag: 'AU Fast' },
+    { id: 'statements', href: '/statements/tax', label: 'Tax & Statements', tag: 'Lite' },
+    { id: 'transfers', href: '/transfers/wire', label: 'PEXA Trust Desk', tag: 'Standard' },
+    { id: 'vault', href: '/vault/treasury', label: 'Partner Escrow', tag: 'Strong' },
+    { id: 'biometric', href: '/biometric/passports', label: 'FIRB Passports', tag: 'Biometric' },
+    { id: 'biometric-standard', href: '/biometric-standard/onboarding', label: 'Cross-Border', tag: 'Hybrid' },
+    { id: 'email-locked', href: '/email-locked/portal', label: 'Practitioners', tag: '@23pass' },
+    { id: 'identity', href: '/identity', label: 'VOI & Identity', tag: 'KYC API' },
+    { id: 'actions', href: '/actions', label: 'Action Guard', tag: 'SDK' },
+    { id: 'verify-desk', href: '/verify-desk', label: '23Verify™', tag: 'Anti-BEC' },
+    { id: 'doc-vault', href: '/doc-vault', label: '23Vault™', tag: 'Docs' },
+    { id: 'api-lab', href: '/api-lab', label: 'API Lab' },
+    { id: 'setup', href: '/setup', label: 'Architecture' },
+  ];
+
+  const unconfiguredBanner = !config.isConfigured
+    ? `<div class="scb-banner scb-banner-warn">
+        <div class="scb-container scb-banner-inner">
+          <div>
+            <strong>Demo credentials pending:</strong> Configure 23Pass tenant credentials for <code>${escapeHtml(config.hostname)}</code> to activate live Route Guard &amp; Action Guard enforcement against <code>${escapeHtml(config.authOrigin)}</code>.
+          </div>
+          <a class="scb-btn scb-btn-sm scb-btn-dark" href="/setup">View Setup Steps</a>
+        </div>
+      </div>`
+    : '';
+
+  return `<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${opts.activeNav === 'home' ? 'Harbour Conveyancing & Advisory · 23Pass™ Live Demo' : `${escapeHtml(opts.title)} · Harbour Conveyancing & Advisory (23Pass™ Demo)`}</title>
+  <meta name="description" content="Live Australian Conveyancing, Legal & Accounting portal demonstrating 23Pass™ Route Guard (@23pass/node), Action Guard (/sdk.js), 23Pass Identity (ARNECC VOI & Global Passports), 23Verify™ (Anti-BEC BSB & Caller Checks), and 23Vault™ (Encrypted Settlement & Tax Documents)." />
+  <style${nonceAttr}>
+    :root {
+      --navy: #0b2239;
+      --navy-2: #12314f;
+      --navy-soft: #e8f0f8;
+      --bg: #f4f7fa;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #dce5ef;
+      --orange: #d97706;
+      --orange-strong: #b45309;
+      --orange-soft: #fffbeb;
+      --orange-border: #fde68a;
+      --green: #047857;
+      --green-soft: #ecfdf5;
+      --green-border: #a7f3d0;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #b91c1c;
+      --red-soft: #fef2f2;
+      --red-border: #fecaca;
+      --purple: #6d28d9;
+      --purple-soft: #f5f3ff;
+      --purple-border: #ddd6fe;
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(11, 34, 57, 0.06), 0 4px 16px rgba(11, 34, 57, 0.04);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre { font-family: var(--mono); }
+
+    .scb-container { max-width: 1220px; margin: 0 auto; padding: 0 20px; }
+
+    /* Header */
+    .scb-header { background: var(--navy); color: #fff; border-bottom: 1px solid rgba(255,255,255,0.1); position: sticky; top: 0; z-index: 40; }
+    .scb-header-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; flex-wrap: wrap; }
+    .scb-brand { display: flex; align-items: center; gap: 11px; color: #fff; text-decoration: none; }
+    .scb-brand:hover { text-decoration: none; opacity: 0.95; }
+    .scb-brand-mark { width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(135deg, #0f766e, #047857); border: 1px solid rgba(255,255,255,0.22); display: grid; place-items: center; font-weight: 800; font-size: 14px; color: #fff; box-shadow: 0 2px 8px rgba(4,120,87,0.35); flex-shrink: 0; letter-spacing: 0.02em; }
+    .scb-brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; line-height: 1.15; }
+    .scb-brand-sub { font-size: 11px; color: #94a3b8; font-weight: 500; }
+    .scb-header-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .scb-pill-dark { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(255,255,255,0.1); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14); }
+    .scb-pill-live-dot { width: 7px; height: 7px; border-radius: 999px; background: #34d399; display: inline-block; }
+
+    /* Nav */
+    .scb-nav-wrap { border-top: 1px solid rgba(255,255,255,0.08); background: rgba(0,0,0,0.14); }
+    .scb-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 5px; padding: 7px 0; }
+    .scb-nav a { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 8px; color: #cbd5e1; font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background 0.15s, color 0.15s; text-decoration: none; }
+    .scb-nav a:hover { background: rgba(255,255,255,0.09); color: #fff; text-decoration: none; }
+    .scb-nav a.active { background: #fff; color: var(--navy); }
+    .scb-nav-tag { font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 999px; background: rgba(255,255,255,0.14); color: #e2e8f0; text-transform: uppercase; letter-spacing: 0.03em; }
+    .scb-nav a.active .scb-nav-tag { background: var(--navy-soft); color: var(--navy); }
+
+    /* Telemetry Strip */
+    .scb-telemetry { background: #fff; border-bottom: 1px solid var(--border); font-size: 12px; }
+    .scb-telemetry-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 9px; padding-bottom: 9px; flex-wrap: wrap; }
+    .scb-telemetry-items { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .scb-kv { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+    .scb-kv strong { color: var(--ink); font-weight: 600; }
+    .scb-kv code { background: var(--surface-muted); border: 1px solid var(--border); padding: 1px 6px; border-radius: 5px; font-size: 11px; color: var(--ink); }
+
+    /* Badges */
+    .scb-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.01em; border: 1px solid transparent; white-space: nowrap; }
+    .scb-badge-green { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
+    .scb-badge-blue { background: var(--blue-soft); color: var(--blue); border-color: var(--blue-border); }
+    .scb-badge-amber { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
+    .scb-badge-orange { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+    .scb-badge-red { background: var(--red-soft); color: var(--red); border-color: var(--red-border); }
+    .scb-badge-purple { background: var(--purple-soft); color: var(--purple); border-color: var(--purple-border); }
+    .scb-badge-teal { background: var(--teal-soft); color: var(--teal); border-color: var(--teal-border); }
+    .scb-badge-slate { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+
+    /* Banners */
+    .scb-banner { padding: 11px 0; font-size: 13px; border-bottom: 1px solid var(--border); }
+    .scb-banner-warn { background: var(--amber-soft); color: #78350f; border-bottom-color: var(--amber-border); }
+    .scb-banner-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+    /* Main */
+    main { padding: 28px 0 64px; }
+    .scb-hero { background: linear-gradient(135deg, var(--navy) 0%, #123859 58%, #0f514e 100%); color: #fff; border-radius: 16px; padding: 28px 30px; box-shadow: var(--shadow); margin-bottom: 24px; position: relative; overflow: hidden; }
+    .scb-hero h1 { margin: 8px 0 10px; font-size: clamp(24px, 3.2vw, 34px); line-height: 1.15; letter-spacing: -0.02em; }
+    .scb-hero p { margin: 0; max-width: 780px; color: #dbeafe; font-size: 15px; }
+    .scb-hero-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+
+    .scb-grid { display: grid; gap: 18px; }
+    .scb-grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .scb-grid-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    .scb-grid-4 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+
+    .scb-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+    .scb-card-muted { background: var(--surface-muted); }
+    .scb-card h2 { margin: 0 0 8px; font-size: 18px; letter-spacing: -0.01em; }
+    .scb-card h3 { margin: 0 0 6px; font-size: 15px; letter-spacing: -0.01em; }
+    .scb-card p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+    .scb-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .scb-evidence-list { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 5px; }
+    .scb-evidence-list strong { color: var(--ink); }
+
+    .scb-section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 14px; flex-wrap: wrap; }
+    .scb-section-title h2 { margin: 0; font-size: 20px; letter-spacing: -0.015em; }
+    .scb-section-title span { font-size: 13px; color: var(--muted); }
+
+    /* Buttons */
+    .scb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid transparent; border-radius: 9px; padding: 9px 15px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; transition: all 0.15s; font-family: inherit; }
+    .scb-btn:hover { text-decoration: none; transform: translateY(-1px); }
+    .scb-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .scb-btn-primary { background: #ea580c; color: #fff; }
+    .scb-btn-primary:hover { background: #c2410c; color: #fff; }
+    .scb-btn-dark { background: var(--navy); color: #fff; }
+    .scb-btn-dark:hover { background: var(--navy-2); color: #fff; }
+    .scb-btn-outline { background: #fff; color: var(--ink); border-color: var(--border); }
+    .scb-btn-outline:hover { background: var(--surface-muted); border-color: #94a3b8; }
+    .scb-btn-ghost-light { background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.22); }
+    .scb-btn-ghost-light:hover { background: rgba(255,255,255,0.2); color: #fff; }
+    .scb-btn-danger { background: var(--red-soft); color: var(--red); border-color: var(--red-border); }
+    .scb-btn-danger:hover { background: #fee2e2; }
+    .scb-btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+
+    /* Tables */
+    .scb-table-wrap { overflow-x: auto; }
+    table.scb-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.scb-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface-muted); }
+    table.scb-table td { padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    table.scb-table tr:last-child td { border-bottom: none; }
+    .scb-num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-weight: 600; }
+    .scb-credit { color: var(--green); }
+    .scb-debit { color: var(--ink); }
+
+    /* Forms */
+    .scb-form { display: grid; gap: 14px; }
+    .scb-field-row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    .scb-field { display: flex; flex-direction: column; gap: 5px; }
+    .scb-field label { font-size: 12px; font-weight: 600; color: var(--ink); }
+    .scb-field input, .scb-field select, .scb-field textarea {
+      width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 13px; font-family: inherit; color: var(--ink); background: #fff;
+    }
+    .scb-field input:focus, .scb-field select:focus, .scb-field textarea:focus {
+      outline: 2px solid rgba(29, 78, 216, 0.25); border-color: var(--blue);
+    }
+
+    /* Code / JSON output */
+    .scb-pre { background: #0f172a; color: #e2e8f0; padding: 14px 16px; border-radius: 10px; font-size: 12px; line-height: 1.55; overflow-x: auto; margin: 10px 0 0; }
+    .scb-receipt { margin-top: 14px; border-radius: 10px; padding: 14px 16px; border: 1px solid var(--border); background: var(--surface-muted); display: none; }
+    .scb-receipt.show { display: block; }
+    .scb-receipt.ok { border-color: var(--green-border); background: var(--green-soft); }
+    .scb-receipt.err { border-color: var(--red-border); background: var(--red-soft); }
+    .scb-receipt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-weight: 700; font-size: 13px; }
+
+    /* Big metric */
+    .scb-balance { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin: 6px 0 2px; color: var(--navy); }
+    .scb-submeta { font-size: 12px; color: var(--muted); }
+
+    /* Verify Desk & Vault Feed / Presets */
+    .scb-code-pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 8px; background: var(--navy); color: #fff; font-family: var(--mono); font-size: 13px; font-weight: 800; letter-spacing: 0.08em; }
+    .scb-preset-row { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 14px; }
+    .scb-preset-btn { border: 1px solid var(--border); background: var(--surface-muted); color: var(--ink); border-radius: 8px; padding: 6px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+    .scb-preset-btn:hover { transform: translateY(-1px); border-color: #94a3b8; }
+    .scb-preset-green { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
+    .scb-preset-red { background: var(--red-soft); color: var(--red); border-color: var(--red-border); }
+    .scb-preset-blue { background: var(--blue-soft); color: var(--blue); border-color: var(--blue-border); }
+    .scb-feed-item { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; background: var(--surface-muted); }
+    .scb-feed-item-verified { border-color: var(--green-border); background: var(--green-soft); }
+    .scb-feed-item-blocked { border-color: var(--red-border); background: var(--red-soft); }
+
+    /* Onboarding Architecture Diagram */
+    .scb-diagram-card { margin-bottom: 24px; }
+    .scb-diagram-wrap { overflow-x: auto; background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 6px; }
+    .scb-diagram-svg { width: 100%; min-width: 680px; height: auto; display: block; }
+    .scb-diagram-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+    .scb-diagram-note { background: var(--surface-muted); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+    .scb-diagram-note strong { color: var(--navy); font-size: 12.5px; }
+
+    /* 23Pass Live Demo Suite Switcher */
+    .scb-suite-bar { background: rgba(5, 14, 28, 0.56); border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 11.5px; }
+    .scb-suite-inner { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 6px; padding-bottom: 6px; }
+    .scb-suite-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #94a3b8; margin-right: 4px; flex-shrink: 0; white-space: nowrap; }
+    .scb-suite-link { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: #cbd5e1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); text-decoration: none; flex-shrink: 0; white-space: nowrap; }
+    .scb-suite-link:hover { background: rgba(255,255,255,0.15); color: #fff; text-decoration: none; }
+    .scb-suite-link.active { background: rgba(15,118,110,0.45); border-color: rgba(52,211,153,0.72); color: #fff; }
+    .scb-suite-dot { width: 6px; height: 6px; border-radius: 999px; background: #34d399; display: inline-block; }
+
+    /* Footer */
+    .scb-footer { border-top: 1px solid var(--border); background: #fff; padding: 22px 0; font-size: 12px; color: var(--muted); }
+    .scb-footer-inner { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
+    .scb-footer-demos { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 10px; margin-top: 12px; border-top: 1px solid var(--border); font-size: 11.5px; }
+    .scb-footer-demos-label { font-weight: 700; color: var(--ink); text-transform: uppercase; letter-spacing: 0.04em; font-size: 10.5px; }
+    .scb-footer-demo-active { font-weight: 700; color: var(--teal); }
+
+    /* Help Tooltip */
+    .scb-checkbox-help-row { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .scb-checkbox-help-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); cursor: pointer; }
+    .scb-tip-wrap { position: relative; display: inline-flex; align-items: center; }
+    .scb-tip-trigger {
+      display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
+      border: 1px solid var(--border); border-radius: 999px; background: var(--surface-muted); color: var(--muted);
+      font-size: 11px; font-weight: 700; line-height: 1; cursor: pointer; font-family: inherit;
+      transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+    }
+    .scb-tip-trigger:hover, .scb-tip-wrap.is-open .scb-tip-trigger { color: var(--blue); border-color: var(--blue-border); background: var(--blue-soft); }
+    .scb-tip-trigger:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    .scb-tip-popover {
+      display: none; position: absolute; left: 0; bottom: calc(100% + 9px); z-index: 60;
+      width: min(360px, calc(100vw - 32px)); padding: 12px 14px 13px; border-radius: 10px;
+      background: #fff; border: 1px solid #cbd5e1; border-top: 3px solid var(--blue);
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14), 0 3px 8px rgba(15, 23, 42, 0.06);
+      font-size: 12px; line-height: 1.5; color: var(--muted); text-align: left; white-space: normal;
+    }
+    .scb-tip-wrap:hover .scb-tip-popover,
+    .scb-tip-wrap:focus-within .scb-tip-popover,
+    .scb-tip-wrap.is-open .scb-tip-popover { display: block; }
+    .scb-tip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12.5px; font-weight: 700; color: var(--navy); }
+    .scb-tip-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: var(--blue-soft); border: 1px solid var(--blue-border); color: var(--blue); font-size: 10.5px; font-weight: 600; }
+    .scb-tip-popover p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+    .scb-tip-popover p + p { margin-top: 6px; }
+    .scb-tip-example { margin-top: 8px; padding: 6px 8px; border-radius: 6px; background: var(--surface-muted); border: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+    .scb-tip-example span { display: block; font-weight: 600; color: var(--ink); margin-bottom: 3px; }
+    .scb-tip-example code { display: block; font-size: 10.5px; color: var(--navy); overflow-wrap: anywhere; }
+
+    /* Pagination */
+    .scb-pagination {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+      font-size: 12px; color: var(--muted);
+    }
+    .scb-pagination:empty { display: none; margin-top: 0; padding-top: 0; border-top: none; }
+    .scb-pagination-controls { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .scb-pagination-select {
+      padding: 4px 8px; border: 1px solid var(--border); border-radius: 7px;
+      font-size: 12px; font-family: inherit; color: var(--ink); background: #fff;
+    }
+
+    @media (max-width: 900px) {
+      .scb-header { position: static; }
+    }
+    @media (max-width: 640px) {
+      .scb-hero { padding: 20px; }
+      .scb-card { padding: 16px; }
+      .scb-tip-popover { left: auto; right: -8px; }
+    }
+    @media (hover: none) and (pointer: coarse), (max-width: 780px) {
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]):not([type="color"]),
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
+  </style>
+  ${stampedExtraHead}
+</head>
+<body>
+  <header class="scb-header">
+    <nav class="scb-suite-bar" aria-label="23Pass live demos">
+      <div class="scb-container scb-suite-inner">
+        <span class="scb-suite-label">23Pass Live Demos</span>
+        <span class="scb-suite-link active" aria-current="page"><span class="scb-suite-dot"></span>Conveyancing &amp; Advisory Portal</span>
+        <a class="scb-suite-link" href="${escapeHtml(config.authdDemoOrigin)}" target="_blank" rel="noopener noreferrer">NGINX Sidecar ↗</a>
+        <a class="scb-suite-link" href="${escapeHtml(config.cloudflareDemoOrigin)}" target="_blank" rel="noopener noreferrer">Cloudflare Edge ↗</a>
+        <a class="scb-suite-link" href="${escapeHtml(config.ssoDemoOrigin)}" target="_blank" rel="noopener noreferrer">Enterprise SSO ↗</a>
+        <a class="scb-suite-link" href="${escapeHtml(config.loginDemoOrigin)}" target="_blank" rel="noopener noreferrer">Login Edge ↗</a>
+        <a class="scb-suite-link" href="${escapeHtml(config.playgroundOidcOrigin)}" target="_blank" rel="noopener noreferrer">OIDC Playground ↗</a>
+      </div>
+    </nav>
+    <div class="scb-container">
+      <div class="scb-header-top">
+        <a class="scb-brand" href="/">
+          <div class="scb-brand-mark" aria-hidden="true">HC</div>
+          <div>
+            <div class="scb-brand-title">Harbour Conveyancing &amp; Advisory</div>
+            <div class="scb-brand-sub">Law Practice Trust &amp; Tax Portal · 23Pass™ Live Demo (${escapeHtml(config.hostname)})</div>
+          </div>
+        </a>
+        <div class="scb-header-badges">
+          <span class="scb-pill-dark"><span class="scb-pill-live-dot"></span>Open Source Demo</span>
+          <a class="scb-pill-dark" href="https://github.com/23Step/23pass-demos" target="_blank" rel="noopener noreferrer">GitHub Source ↗</a>
+          <a class="scb-pill-dark" href="https://23pass.com.au/docs" target="_blank" rel="noopener noreferrer">23Pass Docs ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="scb-nav-wrap">
+      <div class="scb-container">
+        <nav class="scb-nav" aria-label="Client portal navigation">
+          ${navItems
+            .map(
+              (item) =>
+                `<a href="${item.href}" class="${opts.activeNav === item.id ? 'active' : ''}">${escapeHtml(item.label)}${item.tag ? `<span class="scb-nav-tag">${escapeHtml(item.tag)}</span>` : ''}</a>`,
+            )
+            .join('')}
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <section class="scb-telemetry" aria-label="Live 23Pass Route Guard status">
+    <div class="scb-container scb-telemetry-inner">
+      <div class="scb-telemetry-items">
+        <span class="scb-badge scb-badge-${meta.tone}">${escapeHtml(meta.label)}</span>
+        <span class="scb-kv">Route: <code>${escapeHtml(routeLabel)}</code></span>
+        <span class="scb-kv">Geo: <strong>${escapeHtml(countryLabel)}</strong> <code>${escapeHtml(asnLabel)}</code></span>
+        <span class="scb-kv">Session: <strong>${escapeHtml(strengthLabel)}</strong></span>
+        ${pass23?.userId ? `<span class="scb-kv">User: <code>${escapeHtml(maskUserId(pass23.userId))}</code></span>` : ''}
+        <span class="scb-kv">Policy: <code>${policySummary.synced ? `synced · ${policySummary.protectedRoutesCount} routes` : 'unsynced'}</code></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" id="scb-reset-cookie-btn" class="scb-btn scb-btn-sm scb-btn-outline" title="Clears local __Host-23pass_session cookie so you can re-test Route Guard verification">Clear 23Pass Cookie</button>
+      </div>
+    </div>
+  </section>
+
+  ${unconfiguredBanner}
+
+  <main>
+    <div class="scb-container">
+      ${opts.bodyHtml}
+    </div>
+  </main>
+
+  <footer class="scb-footer">
+    <div class="scb-container">
+      <div class="scb-footer-inner">
+        <div>
+          <strong>Harbour Conveyancing &amp; Advisory</strong> is a synthetic Australian conveyancing, legal &amp; accounting portal built to showcase
+          <a href="https://23pass.com.au" target="_blank" rel="noopener noreferrer">23Pass™</a>
+          <strong>Route Guard</strong> (<code>@23pass/node</code>), <strong>Action Guard</strong> (<code>/sdk.js</code>),
+          <strong>23Pass Identity</strong>, <strong>23Verify™</strong>, and <strong>23Vault™</strong>.
+          No real matters, trust funds, or client data are stored.
+        </div>
+        <div>
+          Source: <a href="https://github.com/23Step/23pass-demos" target="_blank" rel="noopener noreferrer">23Step/23pass-demos ↗</a> · Auth: <code>${escapeHtml(config.authOrigin)}</code>
+        </div>
+      </div>
+      <div class="scb-footer-demos" aria-label="All 23Pass live demos">
+        <span class="scb-footer-demos-label">Live Demo Suite:</span>
+        <span class="scb-footer-demo-active">Conveyancing &amp; Advisory Portal (Here)</span>
+        <span>·</span>
+        <a href="${escapeHtml(config.authdDemoOrigin)}" target="_blank" rel="noopener noreferrer">NGINX Sidecar ↗</a>
+        <span>·</span>
+        <a href="${escapeHtml(config.cloudflareDemoOrigin)}" target="_blank" rel="noopener noreferrer">Cloudflare Edge ↗</a>
+        <span>·</span>
+        <a href="${escapeHtml(config.ssoDemoOrigin)}" target="_blank" rel="noopener noreferrer">Enterprise SSO ↗</a>
+        <span>·</span>
+        <a href="${escapeHtml(config.loginDemoOrigin)}" target="_blank" rel="noopener noreferrer">Login Edge ↗</a>
+        <span>·</span>
+        <a href="${escapeHtml(config.playgroundOidcOrigin)}" target="_blank" rel="noopener noreferrer">OIDC Playground ↗</a>
+      </div>
+    </div>
+  </footer>
+
+  <script${nonceAttr}>
+    (function () {
+      var resetBtns = document.querySelectorAll('#scb-reset-cookie-btn, [data-reset-23pass-cookie]');
+      for (var i = 0; i < resetBtns.length; i++) {
+        resetBtns[i].addEventListener('click', function () {
+          var btn = this;
+          var idleLabel = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = 'Clearing...';
+          fetch('/api/demo/reset-session', { method: 'POST', credentials: 'same-origin' })
+            .then(function () { window.location.reload(); })
+            .catch(function () {
+              btn.disabled = false;
+              btn.textContent = idleLabel;
+            });
+        });
+      }
+    })();
+  </script>
+  ${stampedExtraScripts}
+</body>
+</html>`;
+}

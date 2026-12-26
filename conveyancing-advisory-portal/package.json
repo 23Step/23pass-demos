@@ -1,0 +1,28 @@
+{
+  "name": "@23pass/demo-conveyancing-advisory",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Harbour Conveyancing & Advisory — Live Australian Conveyancing, Legal & Accounting portal demonstrating 23Pass Route Guard (@23pass/node), Action Guard (/sdk.js), 23Pass Identity, Biometric Passports, Email Domain Locks, 23Verify, and 23Vault",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "main": "./dist/app.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test src/*.test.ts",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@23pass/node": "^2.6.0",
+    "@hono/node-server": "^2.1.13",
+    "hono": "^4.7.9"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}
