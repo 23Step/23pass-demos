@@ -1,0 +1,267 @@
+worker_processes auto;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+  worker_connections 1024;
+}
+
+http {
+  include /etc/nginx/mime.types;
+  default_type application/octet-stream;
+
+  sendfile on;
+  keepalive_timeout 65;
+  server_tokens off;
+  client_max_body_size 64k;
+
+  # Non-root writable temp paths for Cloud Run (USER node)
+  client_body_temp_path /tmp/nginx-client-body;
+  proxy_temp_path /tmp/nginx-proxy;
+  fastcgi_temp_path /tmp/nginx-fastcgi;
+  uwsgi_temp_path /tmp/nginx-uwsgi;
+  scgi_temp_path /tmp/nginx-scgi;
+
+  access_log /dev/stdout;
+
+  # Pin public hostname to configured DEMO_HOSTNAME (prevents X-Forwarded-Host poisoning)
+  map $http_x_forwarded_proto $p23_forwarded_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+  }
+  map $http_x_real_ip $p23_real_ip {
+    default $http_x_real_ip;
+    ""      $remote_addr;
+  }
+
+  upstream pass23_authd {
+    server 127.0.0.1:2323;
+    keepalive 16;
+  }
+
+  upstream opsdeck_upstream {
+    server 127.0.0.1:8081;
+    keepalive 16;
+  }
+
+  server {
+    listen __PORT__;
+    server_name _;
+
+    proxy_buffer_size 16k;
+    proxy_buffers 4 16k;
+    proxy_busy_buffers_size 24k;
+
+    error_page 500 502 503 504 = @pass23_gateway_error;
+
+    # Cloud Run health probes (never blocked; spoofed X-23Pass-* headers stripped)
+    location = /health {
+      access_log off;
+      proxy_pass http://opsdeck_upstream;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_set_header Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Proto $p23_forwarded_proto;
+      proxy_set_header X-23Pass-Origin-Secret "";
+      proxy_set_header X-23Pass-Verified "";
+      proxy_set_header X-23Pass-Decision "bypass_path";
+      proxy_set_header X-23Pass-User-Id "";
+      proxy_set_header X-23Pass-Lane "";
+      proxy_set_header X-23Pass-Strength "";
+      proxy_set_header X-23Pass-Hardware-Key "";
+      proxy_set_header X-23Pass-Country "";
+      proxy_set_header X-23Pass-Route "/health";
+      proxy_set_header X-23Pass-Break-Glass "";
+      proxy_set_header X-23Pass-Break-Glass-Code "";
+      proxy_set_header X-23Pass-Monitor-Would-Gate "";
+      proxy_set_header X-23Pass-Fail-Open "";
+      proxy_set_header X-23Pass-Fail-Open-Reason "";
+      proxy_set_header X-23Pass-Proxy-Engine "nginx+23pass-authd";
+      add_header X-23Pass-Proxy-Engine "nginx+23pass-authd" always;
+    }
+
+    location = /api/health {
+      access_log off;
+      proxy_pass http://opsdeck_upstream;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_set_header Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Proto $p23_forwarded_proto;
+      proxy_set_header X-23Pass-Origin-Secret "";
+      proxy_set_header X-23Pass-Verified "";
+      proxy_set_header X-23Pass-Decision "bypass_path";
+      proxy_set_header X-23Pass-User-Id "";
+      proxy_set_header X-23Pass-Lane "";
+      proxy_set_header X-23Pass-Strength "";
+      proxy_set_header X-23Pass-Hardware-Key "";
+      proxy_set_header X-23Pass-Country "";
+      proxy_set_header X-23Pass-Route "/api/health";
+      proxy_set_header X-23Pass-Break-Glass "";
+      proxy_set_header X-23Pass-Break-Glass-Code "";
+      proxy_set_header X-23Pass-Monitor-Would-Gate "";
+      proxy_set_header X-23Pass-Fail-Open "";
+      proxy_set_header X-23Pass-Fail-Open-Reason "";
+      proxy_set_header X-23Pass-Proxy-Engine "nginx+23pass-authd";
+      add_header X-23Pass-Proxy-Engine "nginx+23pass-authd" always;
+    }
+
+    # 1. Direct route to 23pass-authd for cookie sealing, JSON X-23Pass-Token exchange & Dashboard probes
+    location = /__23pass/callback {
+      error_page 500 502 503 504 = @pass23_gateway_error;
+      __ORIGIN_SECRET_GUARD__
+      proxy_pass http://pass23_authd;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_set_header Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Proto $p23_forwarded_proto;
+      proxy_set_header X-Real-IP $p23_real_ip;
+      proxy_set_header X-23Pass-Origin-Secret "";
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+      add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+      add_header Cache-Control "no-store" always;
+      add_header X-23Pass-Proxy-Engine "nginx+23pass-authd" always;
+    }
+
+    # 2. Internal NGINX auth_request subrequest -> 23pass-authd loopback (127.0.0.1:2323)
+    location = /_23pass_auth {
+      internal;
+      proxy_pass http://pass23_authd/_23pass_auth_nginx;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_pass_request_body off;
+      proxy_set_header Content-Length "";
+      proxy_set_header X-Original-URI $request_uri;
+      proxy_set_header X-Original-Method $request_method;
+      proxy_set_header X-Forwarded-Uri "";
+      proxy_set_header X-Forwarded-Method "";
+      proxy_set_header Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Host "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Proto $p23_forwarded_proto;
+      proxy_set_header X-Real-IP $p23_real_ip;
+      proxy_set_header X-23Pass-Origin-Secret "";
+    }
+
+    # 3. Every application & API route goes through auth_request -> upstream OpsDeck AU (zero SDK)
+    location / {
+      __ORIGIN_SECRET_GUARD__
+      auth_request /_23pass_auth;
+
+      auth_request_set $p23_verified      $upstream_http_x_23pass_verified;
+      auth_request_set $p23_decision      $upstream_http_x_23pass_decision;
+      auth_request_set $p23_user_id       $upstream_http_x_23pass_user_id;
+      auth_request_set $p23_lane          $upstream_http_x_23pass_lane;
+      auth_request_set $p23_strength      $upstream_http_x_23pass_strength;
+      auth_request_set $p23_hardware_key  $upstream_http_x_23pass_hardware_key;
+      auth_request_set $p23_country       $upstream_http_x_23pass_country;
+      auth_request_set $p23_route          $upstream_http_x_23pass_route;
+      auth_request_set $p23_break_glass    $upstream_http_x_23pass_break_glass;
+      auth_request_set $p23_monitor_gate   $upstream_http_x_23pass_monitor_would_gate;
+      auth_request_set $p23_fail_open      $upstream_http_x_23pass_fail_open;
+      auth_request_set $p23_fail_open_rsn  $upstream_http_x_23pass_fail_open_reason;
+      auth_request_set $p23_redirect       $upstream_http_x_23pass_redirect;
+      auth_request_set $p23_cookie_state   $upstream_http_x_23pass_set_cookie_state;
+      auth_request_set $p23_clear_prod     $upstream_http_x_23pass_clear_cookie_prod;
+      auth_request_set $p23_clear_dev      $upstream_http_x_23pass_clear_cookie_dev;
+      auth_request_set $p23_cookie_session $upstream_http_x_23pass_set_cookie_session;
+
+      # Overwrite EVERY X-23Pass-* header with 23pass-authd's authoritative values (blocks spoofing)
+      proxy_set_header Host                        "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Host            "__DEMO_HOSTNAME__";
+      proxy_set_header X-Forwarded-Proto           $p23_forwarded_proto;
+      proxy_set_header X-Real-IP                   $p23_real_ip;
+      proxy_set_header X-23Pass-Origin-Secret      "";
+      proxy_set_header X-23Pass-Verified           $p23_verified;
+      proxy_set_header X-23Pass-Decision           $p23_decision;
+      proxy_set_header X-23Pass-User-Id            $p23_user_id;
+      proxy_set_header X-23Pass-Lane               $p23_lane;
+      proxy_set_header X-23Pass-Strength           $p23_strength;
+      proxy_set_header X-23Pass-Hardware-Key       $p23_hardware_key;
+      proxy_set_header X-23Pass-Country            $p23_country;
+      proxy_set_header X-23Pass-Route              $p23_route;
+      proxy_set_header X-23Pass-Break-Glass        $p23_break_glass;
+      proxy_set_header X-23Pass-Break-Glass-Code   "";
+      proxy_set_header X-23Pass-Monitor-Would-Gate $p23_monitor_gate;
+      proxy_set_header X-23Pass-Fail-Open          $p23_fail_open;
+      proxy_set_header X-23Pass-Fail-Open-Reason   $p23_fail_open_rsn;
+      proxy_set_header X-23Pass-Proxy-Engine       "nginx+23pass-authd";
+
+      add_header Set-Cookie $p23_cookie_state always;
+      add_header Set-Cookie $p23_clear_prod always;
+      add_header Set-Cookie $p23_clear_dev always;
+      add_header Set-Cookie $p23_cookie_session always;
+      add_header X-23Pass-Proxy-Engine "nginx+23pass-authd" always;
+
+      error_page 401 = @pass23_challenge;
+      error_page 403 = @pass23_forbidden;
+
+      proxy_pass http://opsdeck_upstream;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+    }
+
+    location @pass23_challenge {
+      add_header Set-Cookie $p23_cookie_state always;
+      add_header Set-Cookie $p23_clear_prod always;
+      add_header Set-Cookie $p23_clear_dev always;
+      add_header Set-Cookie $p23_cookie_session always;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+      add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+      add_header Cache-Control "no-store" always;
+      add_header X-23Pass-Proxy-Engine "nginx+23pass-authd" always;
+      if ($p23_redirect != "") {
+        return 302 $p23_redirect;
+      }
+      default_type application/json;
+      return 401 '{"error":"23pass_verification_required","proxy":"nginx+23pass-authd","message":"Blocked at NGINX auth_request by 23pass-authd. Verify once or pass X-23Pass-Token / Authorization: Bearer v2pqc.<token>."}';
+    }
+
+    location @pass23_forbidden {
+      add_header Set-Cookie $p23_cookie_state always;
+      add_header Set-Cookie $p23_clear_prod always;
+      add_header Set-Cookie $p23_clear_dev always;
+      add_header Set-Cookie $p23_cookie_session always;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+      add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+      add_header Cache-Control "no-store" always;
+      add_header X-23Pass-Proxy-Engine "nginx+23pass-authd" always;
+      default_type application/json;
+      return 403 '{"error":"23pass_access_denied","proxy":"nginx+23pass-authd","message":"Blocked at NGINX auth_request (403 Forbidden) by 23pass-authd policy. Upstream never received this request."}';
+    }
+
+    location @pass23_gateway_error {
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+      add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+      add_header Cache-Control "no-store" always;
+      add_header X-23Pass-Proxy-Engine "nginx+23pass-authd" always;
+      default_type application/json;
+      return 503 '{"error":"gateway_unavailable","proxy":"nginx+23pass-authd","message":"Authentication proxy temporarily unavailable."}';
+    }
+
+    location @pass23_origin_forbidden {
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Cache-Control "no-store" always;
+      default_type application/json;
+      return 403 '{"ok":false,"error":"origin_auth_required","message":"Direct origin access is forbidden."}';
+    }
+
+    location @pass23_origin_misconfigured {
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Cache-Control "no-store" always;
+      default_type application/json;
+      return 503 '{"ok":false,"error":"origin_auth_misconfigured","message":"Origin authentication misconfigured."}';
+    }
+  }
+}

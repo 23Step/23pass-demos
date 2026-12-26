@@ -1,0 +1,13 @@
+{
+  "name": "opsdeck-authd-sidecar-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Isolated loopback runtime manifest installing the published @23pass/authd sidecar separately from the zero-SDK OpsDeck AU upstream",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@23pass/authd": "^2.6.0"
+  }
+}
