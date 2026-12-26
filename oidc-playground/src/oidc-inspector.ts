@@ -239,7 +239,11 @@ export function randomUrlToken(byteLength = 24): string {
 }
 
 export function normalizeIssuerOrigin(raw: string): string {
-  return raw.trim().replace(/\/+$/, '');
+  let out = raw.trim();
+  while (out.endsWith('/')) {
+    out = out.slice(0, -1);
+  }
+  return out;
 }
 
 export function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {

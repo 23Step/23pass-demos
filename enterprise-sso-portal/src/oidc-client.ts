@@ -167,6 +167,14 @@ export async function startPass23OidcCodeFlow(
  * Starts a Microsoft Entra ID External Authentication Method (EAM)-style
  * `response_type=id_token` + `response_mode=form_post` authorization request.
  */
+function stripTrailingSlashes(raw: string): string {
+  let out = raw.trim();
+  while (out.endsWith('/')) {
+    out = out.slice(0, -1);
+  }
+  return out;
+}
+
 export function startPass23EntraEamFlow(options: {
   clientId: string;
   redirectUri: string;
@@ -175,7 +183,7 @@ export function startPass23EntraEamFlow(options: {
   requireHardwareKey?: boolean;
   prompt?: string;
 }): StartedOidcFlow {
-  const issuer = options.authOrigin.trim().replace(/\/+$/, '');
+  const issuer = stripTrailingSlashes(options.authOrigin);
   const state = crypto.randomBytes(24).toString('base64url');
   const nonce = crypto.randomBytes(24).toString('base64url');
   const acrValues = buildAcrValue(options.minStrength, Boolean(options.requireHardwareKey));
@@ -394,7 +402,7 @@ export async function fetchLiveOidcDiscovery(
   authOrigin: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<OidcDiscoverySnapshot> {
-  const issuer = authOrigin.trim().replace(/\/+$/, '');
+  const issuer = stripTrailingSlashes(authOrigin);
   const discoveryUrl = `${issuer}/.well-known/openid-configuration`;
   const defaultJwksUrl = `${issuer}/.well-known/oidc-jwks.json`;
   const started = Date.now();

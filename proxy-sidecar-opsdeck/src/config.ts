@@ -207,8 +207,16 @@ function parseBool(raw: string | undefined, fallback: boolean): boolean {
   return fallback;
 }
 
+function stripTrailingSlashes(raw: string): string {
+  let out = raw.trim();
+  while (out.endsWith('/')) {
+    out = out.slice(0, -1);
+  }
+  return out;
+}
+
 function normalizeOrigin(raw: string | undefined, fallback: string): string {
-  const val = (raw ?? '').trim().replace(/\/+$/, '');
+  const val = stripTrailingSlashes(raw ?? '');
   if (!val) return fallback;
   try {
     const parsed = new URL(val);

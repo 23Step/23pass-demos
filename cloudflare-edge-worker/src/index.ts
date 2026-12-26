@@ -268,7 +268,10 @@ async function forwardToCloudRunOrigin(params: {
   const cf = extractCfProps(request);
   const colo = sanitizeHeaderValue(cf.colo, 16).toUpperCase();
 
-  const rawUpstreamOrigin = (env.UPSTREAM_ORIGIN ?? '').trim().replace(/\/+$/, '');
+  let rawUpstreamOrigin = (env.UPSTREAM_ORIGIN ?? '').trim();
+  while (rawUpstreamOrigin.endsWith('/')) {
+    rawUpstreamOrigin = rawUpstreamOrigin.slice(0, -1);
+  }
   if (!rawUpstreamOrigin) {
     console.error(
       JSON.stringify({

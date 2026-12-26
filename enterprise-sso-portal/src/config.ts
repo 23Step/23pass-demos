@@ -62,8 +62,16 @@ function parseBool(raw: string | undefined, fallback: boolean): boolean {
   return fallback;
 }
 
+function stripTrailingSlashes(raw: string): string {
+  let out = raw.trim();
+  while (out.endsWith('/')) {
+    out = out.slice(0, -1);
+  }
+  return out;
+}
+
 function normalizeOrigin(raw: string | undefined, fallback: string): string {
-  const val = (raw ?? '').trim().replace(/\/+$/, '');
+  const val = stripTrailingSlashes(raw ?? '');
   if (!val) return fallback;
   try {
     const parsed = new URL(val);
@@ -84,7 +92,7 @@ export function deriveAppOriginFromAuth(authOrigin: string, fallback = DEFAULT_A
     const parsed = new URL(authOrigin);
     const host = parsed.hostname.toLowerCase();
     if (host === 'localhost' || host === '127.0.0.1') {
-      return authOrigin.replace(/\/+$/, '');
+      return stripTrailingSlashes(authOrigin);
     }
     if (host.startsWith('dev-auth.')) {
       const root = host.slice('dev-auth.'.length);
@@ -126,7 +134,11 @@ export function deriveBankDemoOriginFromHost(
 }
 
 export function resolvePublicOrigin(hostname: string, allowInsecureLocalCookie: boolean): string {
-  const trimmed = hostname.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  let trimmed = hostname.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    trimmed = trimmed.slice(trimmed.indexOf('://') + 3);
+  }
+  trimmed = stripTrailingSlashes(trimmed);
   const isLocal =
     trimmed.startsWith('localhost') ||
     trimmed.startsWith('127.0.0.1') ||

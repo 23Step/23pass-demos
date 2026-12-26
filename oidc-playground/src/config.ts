@@ -210,8 +210,16 @@ function parseBool(raw: string | undefined, fallback: boolean): boolean {
   return fallback;
 }
 
+function stripTrailingSlashes(raw: string): string {
+  let out = raw.trim();
+  while (out.endsWith('/')) {
+    out = out.slice(0, -1);
+  }
+  return out;
+}
+
 function normalizeOrigin(raw: string | undefined, fallback: string): string {
-  const val = (raw ?? '').trim().replace(/\/+$/, '');
+  const val = stripTrailingSlashes(raw ?? '');
   if (!val) return fallback;
   try {
     const parsed = new URL(val);
@@ -232,7 +240,7 @@ export function deriveAppOriginFromAuth(authOrigin: string, fallback: string): s
     const parsed = new URL(authOrigin);
     const host = parsed.hostname.toLowerCase();
     if (host === 'localhost' || host === '127.0.0.1') {
-      return authOrigin.replace(/\/+$/, '');
+      return stripTrailingSlashes(authOrigin);
     }
     if (host.startsWith('dev-auth.')) {
       const root = host.slice('dev-auth.'.length);
@@ -254,11 +262,16 @@ export function resolvePlaygroundPublicOrigin(
   hostname: string,
   allowInsecureLocalCookie: boolean,
 ): string {
-  const cleanHost = hostname
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, '')
-    .replace(/\/.*$/, '');
+  let cleanHost = hostname.trim().toLowerCase();
+  if (cleanHost.startsWith('https://')) {
+    cleanHost = cleanHost.slice('https://'.length);
+  } else if (cleanHost.startsWith('http://')) {
+    cleanHost = cleanHost.slice('http://'.length);
+  }
+  const slashIdx = cleanHost.indexOf('/');
+  if (slashIdx >= 0) {
+    cleanHost = cleanHost.slice(0, slashIdx);
+  }
   const isLocal =
     cleanHost === 'localhost' ||
     cleanHost.startsWith('localhost:') ||
