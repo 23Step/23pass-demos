@@ -1,11 +1,11 @@
-export const DEFAULT_DEMO_AUTHD_HOSTNAME = 'demo-authd.23pass.com.au';
+export const DEFAULT_DEMO_AUTHD_HOSTNAME = 'authd.try23pass.com.au';
 export const DEFAULT_AUTH_ORIGIN = 'https://auth.23pass.com';
 export const DEFAULT_APP_ORIGIN = 'https://app.23pass.com.au';
-export const DEFAULT_SDK_DEMO_ORIGIN = 'https://demo.23pass.com.au';
-export const DEFAULT_CLOUDFLARE_DEMO_ORIGIN = 'https://demo-cloudflare.23pass.com.au';
-export const DEFAULT_SSO_DEMO_ORIGIN = 'https://demo-enterprise-sso.23pass.com.au';
-export const DEFAULT_LOGIN_DEMO_ORIGIN = 'https://demo-login.23pass.com.au';
-export const DEFAULT_PLAYGROUND_OIDC_ORIGIN = 'https://playground-oidc.23pass.com.au';
+export const DEFAULT_SDK_DEMO_ORIGIN = 'https://try23pass.com.au';
+export const DEFAULT_CLOUDFLARE_DEMO_ORIGIN = 'https://cloudflare.try23pass.com.au';
+export const DEFAULT_SSO_DEMO_ORIGIN = 'https://sso.try23pass.com.au';
+export const DEFAULT_LOGIN_DEMO_ORIGIN = 'https://login.try23pass.com.au';
+export const DEFAULT_PLAYGROUND_OIDC_ORIGIN = 'https://oidc.try23pass.com.au';
 export const DEFAULT_DOCS_ORIGIN = 'https://23pass.com.au';
 export const DEFAULT_SIDECAR_URL = 'http://127.0.0.1:2323';
 
@@ -20,7 +20,7 @@ export interface DemoAuthdRouteRule {
 }
 
 /**
- * Canonical Route Guard policy for `demo-authd.23pass.com.au` enforced externally
+ * Canonical Route Guard policy for `authd.try23pass.com.au` enforced externally
  * by NGINX `auth_request` + `23pass-authd` sidecar (zero SDK code in this upstream app).
  */
 export const RECOMMENDED_AUTHD_ROUTES: readonly DemoAuthdRouteRule[] = [
@@ -260,11 +260,13 @@ function deriveSiblingDemoOrigin(
   fallback: string,
 ): string {
   const lower = hostname.trim().toLowerCase();
-  if (lower.startsWith('dev-demo-authd.')) {
-    return `https://${devSubdomain}.${lower.slice('dev-demo-authd.'.length)}`;
+  if (lower.startsWith('dev-authd.')) {
+    const root = lower.slice('dev-authd.'.length);
+    return devSubdomain ? `https://${devSubdomain}.${root}` : `https://${root}`;
   }
-  if (lower.startsWith('demo-authd.')) {
-    return `https://${prodSubdomain}.${lower.slice('demo-authd.'.length)}`;
+  if (lower.startsWith('authd.')) {
+    const root = lower.slice('authd.'.length);
+    return prodSubdomain ? `https://${prodSubdomain}.${root}` : `https://${root}`;
   }
   return fallback;
 }
@@ -289,31 +291,36 @@ export function loadDemoAuthdConfig(
   const appOrigin = normalizeOrigin(env.PASS23_APP_ORIGIN, deriveAppOrigin(authOrigin));
   const sdkDemoOrigin = normalizeOrigin(
     env.PASS23_SDK_DEMO_ORIGIN,
-    deriveSiblingDemoOrigin(effectiveHostname, 'demo', 'dev-demo', DEFAULT_SDK_DEMO_ORIGIN),
+    deriveSiblingDemoOrigin(effectiveHostname, '', 'dev', DEFAULT_SDK_DEMO_ORIGIN),
   );
   const cloudflareDemoOrigin = normalizeOrigin(
     env.PASS23_CLOUDFLARE_DEMO_ORIGIN,
-    DEFAULT_CLOUDFLARE_DEMO_ORIGIN,
+    deriveSiblingDemoOrigin(
+      effectiveHostname,
+      'cloudflare',
+      'dev-cloudflare',
+      DEFAULT_CLOUDFLARE_DEMO_ORIGIN,
+    ),
   );
   const ssoDemoOrigin = normalizeOrigin(
     env.PASS23_SSO_DEMO_ORIGIN,
     deriveSiblingDemoOrigin(
       effectiveHostname,
-      'demo-enterprise-sso',
-      'dev-demo-enterprise-sso',
+      'sso',
+      'dev-sso',
       DEFAULT_SSO_DEMO_ORIGIN,
     ),
   );
   const loginDemoOrigin = normalizeOrigin(
     env.PASS23_LOGIN_DEMO_ORIGIN,
-    deriveSiblingDemoOrigin(effectiveHostname, 'demo-login', 'dev-demo-login', DEFAULT_LOGIN_DEMO_ORIGIN),
+    deriveSiblingDemoOrigin(effectiveHostname, 'login', 'dev-login', DEFAULT_LOGIN_DEMO_ORIGIN),
   );
   const playgroundOidcOrigin = normalizeOrigin(
     env.PASS23_PLAYGROUND_OIDC_ORIGIN,
     deriveSiblingDemoOrigin(
       effectiveHostname,
-      'playground-oidc',
-      'dev-playground-oidc',
+      'oidc',
+      'dev-oidc',
       DEFAULT_PLAYGROUND_OIDC_ORIGIN,
     ),
   );

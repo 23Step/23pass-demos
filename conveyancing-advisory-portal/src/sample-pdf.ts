@@ -31,7 +31,7 @@ export const DEMO_VAULT_PDF_TEMPLATES: readonly DemoVaultPdfTemplate[] = [
     defaultStrength: 'standard',
     badge: 'Conveyancing · Anti-BEC',
     heading: 'HARBOUR CONVEYANCING & ADVISORY — TRUST SETTLEMENT INSTRUCTIONS',
-    subtitle: 'Synthetic Demonstration Document (demo.23pass.com.au · Zero Real Client Data)',
+    subtitle: 'Synthetic Demonstration Document (try23pass.com.au · Zero Real Client Data)',
     lines: [
       'Matter Reference:     HCA-CONV-2026-4418',
       'Property:             42 Cremorne Road, Cremorne NSW 2090',
@@ -60,7 +60,7 @@ export const DEMO_VAULT_PDF_TEMPLATES: readonly DemoVaultPdfTemplate[] = [
     defaultStrength: 'standard',
     badge: 'Legal Exchange · AES-256-GCM',
     heading: 'HARBOUR CONVEYANCING & ADVISORY — CONTRACT EXCHANGE PACK',
-    subtitle: 'Synthetic Demonstration Document (demo.23pass.com.au · Zero Real Client Data)',
+    subtitle: 'Synthetic Demonstration Document (try23pass.com.au · Zero Real Client Data)',
     lines: [
       'Matter Reference:     HCA-CONV-2026-4418',
       'Purchaser:            Olivia Henderson (Sydney, NSW 2000)',
@@ -87,7 +87,7 @@ export const DEMO_VAULT_PDF_TEMPLATES: readonly DemoVaultPdfTemplate[] = [
     defaultStrength: 'lite',
     badge: 'Accounting · Watermarked',
     heading: 'HARBOUR CONVEYANCING & ADVISORY — FY 2025-26 ATO TAX SUMMARY',
-    subtitle: 'Synthetic Demonstration Document (demo.23pass.com.au · Zero Real Client Data)',
+    subtitle: 'Synthetic Demonstration Document (try23pass.com.au · Zero Real Client Data)',
     lines: [
       'Document Code:        HCA-EOFY-2026-CONSOLIDATED',
       'Entity / Client:      Henderson Family Trust (Client #HCA-4829104)',

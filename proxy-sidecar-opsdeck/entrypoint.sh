@@ -4,7 +4,7 @@ set -euo pipefail
 PUBLIC_PORT="${PORT:-8080}"
 UPSTREAM_PORT="${UPSTREAM_PORT:-8081}"
 SIDECAR_PORT="${SIDECAR_PORT:-2323}"
-DEMO_HOSTNAME="${PASS23_DEMO_AUTHD_HOSTNAME:-demo-authd.23pass.com.au}"
+DEMO_HOSTNAME="${PASS23_DEMO_AUTHD_HOSTNAME:-authd.try23pass.com.au}"
 
 if ! [[ "$PUBLIC_PORT" =~ ^[0-9]+$ ]]; then
   echo "[demo-authd] Invalid PORT: $PUBLIC_PORT" >&2

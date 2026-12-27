@@ -213,35 +213,35 @@ export function renderHomePage(
             <td>Native <code>request.cf</code> (0 ms, zero GeoIP lookup)</td>
           </tr>
           <tr>
-            <td><a href="${escapeHtml(config.authdDemoOrigin)}" target="_blank" rel="noopener noreferrer"><strong>demo-authd.23pass.com.au</strong> ↗</a></td>
+            <td><a href="${escapeHtml(config.authdDemoOrigin)}" target="_blank" rel="noopener noreferrer"><strong>authd.try23pass.com.au</strong> ↗</a></td>
             <td>Reverse Proxy Sidecar (<code>23pass-authd</code> + NGINX <code>auth_request</code>)</td>
             <td>Loopback sidecar container next to NGINX / Traefik / Caddy / Envoy</td>
             <td><strong>Zero SDK in origin</strong> (reads <code>X-23Pass-*</code>)</td>
             <td>Truncated <code>/24</code> Geo lookup + trusted CDN headers</td>
           </tr>
           <tr>
-            <td><a href="${escapeHtml(config.sdkDemoOrigin)}" target="_blank" rel="noopener noreferrer"><strong>demo.23pass.com.au</strong> ↗</a></td>
+            <td><a href="${escapeHtml(config.sdkDemoOrigin)}" target="_blank" rel="noopener noreferrer"><strong>try23pass.com.au</strong> ↗</a></td>
             <td>In-App SDK (<code>@23pass/node</code> + Action Guard + Verify + Vault)</td>
             <td>Inside Hono/Express/Next.js app middleware</td>
             <td>Middleware mount + Action Guard HTML</td>
             <td>CDN headers or truncated <code>/24</code> Geo lookup</td>
           </tr>
           <tr>
-            <td><a href="${escapeHtml(config.ssoDemoOrigin)}" target="_blank" rel="noopener noreferrer"><strong>demo-enterprise-sso.23pass.com.au</strong> ↗</a></td>
+            <td><a href="${escapeHtml(config.ssoDemoOrigin)}" target="_blank" rel="noopener noreferrer"><strong>sso.try23pass.com.au</strong> ↗</a></td>
             <td>Enterprise SSO &amp; OIDC 3FA Provider (Entra EAM, Okta, CF Access)</td>
             <td>Standard OIDC 1.0 + PKCE <code>S256</code> + <code>form_post</code></td>
             <td>Standard OIDC Relying Party / EAM</td>
             <td>RS256 <code>id_token</code> (<code>acr</code>, <code>amr</code>, <code>hwk</code>)</td>
           </tr>
           <tr>
-            <td><a href="${escapeHtml(config.loginDemoOrigin)}" target="_blank" rel="noopener noreferrer"><strong>demo-login.23pass.com.au</strong> ↗</a></td>
+            <td><a href="${escapeHtml(config.loginDemoOrigin)}" target="_blank" rel="noopener noreferrer"><strong>login.try23pass.com.au</strong> ↗</a></td>
             <td>Passwordless 23Pass™ Login Edge Demo (Harbour Cloud)</td>
             <td>Pure Cloudflare Workers Web Crypto OIDC client</td>
             <td>Zero origin server; pure Web Crypto PKCE</td>
             <td>Pairwise <code>sub</code> + live assurance step-up</td>
           </tr>
           <tr>
-            <td><a href="${escapeHtml(config.playgroundOidcOrigin)}" target="_blank" rel="noopener noreferrer"><strong>playground-oidc.23pass.com.au</strong> ↗</a></td>
+            <td><a href="${escapeHtml(config.playgroundOidcOrigin)}" target="_blank" rel="noopener noreferrer"><strong>oidc.try23pass.com.au</strong> ↗</a></td>
             <td>Interactive OIDC 1.0 Playground &amp; RS256 Debugger</td>
             <td>Scale-to-zero Cloud Run developer workbench</td>
             <td>Live parameter builder &amp; JWKS inspector</td>

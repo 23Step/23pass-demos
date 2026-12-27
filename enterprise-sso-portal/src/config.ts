@@ -1,12 +1,12 @@
-export const DEFAULT_DEMO_SSO_HOSTNAME = 'demo-enterprise-sso.23pass.com.au';
+export const DEFAULT_DEMO_SSO_HOSTNAME = 'sso.try23pass.com.au';
 export const DEFAULT_AUTH_ORIGIN = 'https://auth.23pass.com';
 export const DEFAULT_APP_ORIGIN = 'https://app.23pass.com.au';
 export const DEFAULT_SITE_ORIGIN = 'https://23pass.com.au';
-export const DEFAULT_BANK_DEMO_ORIGIN = 'https://demo.23pass.com.au';
-export const DEFAULT_AUTHD_DEMO_ORIGIN = 'https://demo-authd.23pass.com.au';
-export const DEFAULT_CLOUDFLARE_DEMO_ORIGIN = 'https://demo-cloudflare.23pass.com.au';
-export const DEFAULT_LOGIN_DEMO_ORIGIN = 'https://demo-login.23pass.com.au';
-export const DEFAULT_PLAYGROUND_OIDC_ORIGIN = 'https://playground-oidc.23pass.com.au';
+export const DEFAULT_BANK_DEMO_ORIGIN = 'https://try23pass.com.au';
+export const DEFAULT_AUTHD_DEMO_ORIGIN = 'https://authd.try23pass.com.au';
+export const DEFAULT_CLOUDFLARE_DEMO_ORIGIN = 'https://cloudflare.try23pass.com.au';
+export const DEFAULT_LOGIN_DEMO_ORIGIN = 'https://login.try23pass.com.au';
+export const DEFAULT_PLAYGROUND_OIDC_ORIGIN = 'https://oidc.try23pass.com.au';
 
 export const OIDC_CALLBACK_PATH = '/auth/callback';
 export const EAM_CALLBACK_PATH = '/auth/eam/callback';
@@ -117,11 +117,13 @@ export function deriveSiblingDemoOriginFromHost(
   fallback: string,
 ): string {
   const lower = hostname.trim().toLowerCase();
-  if (lower.startsWith('dev-demo-enterprise-sso.')) {
-    return `https://${devSubdomain}.${lower.slice('dev-demo-enterprise-sso.'.length)}`;
+  if (lower.startsWith('dev-sso.')) {
+    const root = lower.slice('dev-sso.'.length);
+    return devSubdomain ? `https://${devSubdomain}.${root}` : `https://${root}`;
   }
-  if (lower.startsWith('demo-enterprise-sso.')) {
-    return `https://${prodSubdomain}.${lower.slice('demo-enterprise-sso.'.length)}`;
+  if (lower.startsWith('sso.')) {
+    const root = lower.slice('sso.'.length);
+    return prodSubdomain ? `https://${prodSubdomain}.${root}` : `https://${root}`;
   }
   return fallback;
 }
@@ -130,7 +132,7 @@ export function deriveBankDemoOriginFromHost(
   hostname: string,
   fallback = DEFAULT_BANK_DEMO_ORIGIN,
 ): string {
-  return deriveSiblingDemoOriginFromHost(hostname, 'demo', 'dev-demo', fallback);
+  return deriveSiblingDemoOriginFromHost(hostname, '', 'dev', fallback);
 }
 
 export function resolvePublicOrigin(hostname: string, allowInsecureLocalCookie: boolean): string {
@@ -173,22 +175,27 @@ export function loadDemoEnterpriseSsoConfig(
   );
   const authdDemoOrigin = normalizeOrigin(
     env.PASS23_AUTHD_DEMO_ORIGIN,
-    deriveSiblingDemoOriginFromHost(hostname, 'demo-authd', 'dev-demo-authd', DEFAULT_AUTHD_DEMO_ORIGIN),
+    deriveSiblingDemoOriginFromHost(hostname, 'authd', 'dev-authd', DEFAULT_AUTHD_DEMO_ORIGIN),
   );
   const cloudflareDemoOrigin = normalizeOrigin(
     env.PASS23_CLOUDFLARE_DEMO_ORIGIN,
-    DEFAULT_CLOUDFLARE_DEMO_ORIGIN,
+    deriveSiblingDemoOriginFromHost(
+      hostname,
+      'cloudflare',
+      'dev-cloudflare',
+      DEFAULT_CLOUDFLARE_DEMO_ORIGIN,
+    ),
   );
   const loginDemoOrigin = normalizeOrigin(
     env.PASS23_LOGIN_DEMO_ORIGIN,
-    deriveSiblingDemoOriginFromHost(hostname, 'demo-login', 'dev-demo-login', DEFAULT_LOGIN_DEMO_ORIGIN),
+    deriveSiblingDemoOriginFromHost(hostname, 'login', 'dev-login', DEFAULT_LOGIN_DEMO_ORIGIN),
   );
   const playgroundOidcOrigin = normalizeOrigin(
     env.PASS23_PLAYGROUND_OIDC_ORIGIN,
     deriveSiblingDemoOriginFromHost(
       hostname,
-      'playground-oidc',
-      'dev-playground-oidc',
+      'oidc',
+      'dev-oidc',
       DEFAULT_PLAYGROUND_OIDC_ORIGIN,
     ),
   );

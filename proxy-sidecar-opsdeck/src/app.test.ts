@@ -48,13 +48,23 @@ describe('@23pass/demo-authd unit tests (zero-SDK upstream)', () => {
 
     assert.equal(cfg.port, 8081);
     assert.equal(cfg.host, '127.0.0.1');
-    assert.equal(cfg.hostname, 'demo-authd.23pass.com.au');
+    assert.equal(cfg.hostname, 'authd.try23pass.com.au');
     assert.equal(cfg.authOrigin, 'https://auth.23pass.com');
-    assert.equal(cfg.sdkDemoOrigin, 'https://demo.23pass.com.au');
+    assert.equal(cfg.sdkDemoOrigin, 'https://try23pass.com.au');
     assert.equal(cfg.sidecarStandby, false);
     assert.equal(cfg.allowInsecureLocalCookie, false);
     assert.equal(cfg.runtime.scaleToZero, true);
     assert.equal(cfg.runtime.serviceName, 'pass23-demo-authd');
+
+    const devCfg = loadDemoAuthdConfig({
+      PASS23_DEMO_AUTHD_HOSTNAME: 'dev-authd.try23pass.com.au',
+      PASS23_AUTH_ORIGIN: 'https://dev-auth.23pass.com',
+    });
+    assert.equal(devCfg.sdkDemoOrigin, 'https://dev.try23pass.com.au');
+    assert.equal(devCfg.cloudflareDemoOrigin, 'https://dev-cloudflare.try23pass.com.au');
+    assert.equal(devCfg.ssoDemoOrigin, 'https://dev-sso.try23pass.com.au');
+    assert.equal(devCfg.loginDemoOrigin, 'https://dev-login.try23pass.com.au');
+    assert.equal(devCfg.playgroundOidcOrigin, 'https://dev-oidc.try23pass.com.au');
   });
 
   it('parses authoritative X-23Pass-* headers injected by NGINX', () => {
@@ -94,7 +104,7 @@ describe('@23pass/demo-authd unit tests (zero-SDK upstream)', () => {
     cfg.fetchImpl = mockFetch;
     const { app } = createDemoAuthdApp(cfg);
 
-    const healthRes = await app.fetch(new Request('https://demo-authd.23pass.com.au/health'));
+    const healthRes = await app.fetch(new Request('https://authd.try23pass.com.au/health'));
     assert.equal(healthRes.status, 200);
     const health = (await healthRes.json()) as {
       ok: boolean;
@@ -117,7 +127,7 @@ describe('@23pass/demo-authd unit tests (zero-SDK upstream)', () => {
       '/setup',
     ]) {
       const res = await app.fetch(
-        new Request(`https://demo-authd.23pass.com.au${p}`, {
+        new Request(`https://authd.try23pass.com.au${p}`, {
           headers: {
             'X-23Pass-Decision': 'verified_cookie',
             'X-23Pass-Verified': '1',
@@ -141,10 +151,10 @@ describe('@23pass/demo-authd unit tests (zero-SDK upstream)', () => {
     }
 
     // Convenience redirects for tool roots
-    assert.equal((await app.fetch(new Request('https://demo-authd.23pass.com.au/grafana'))).headers.get('Location'), '/grafana/cluster');
-    assert.equal((await app.fetch(new Request('https://demo-authd.23pass.com.au/jenkins'))).headers.get('Location'), '/jenkins/pipelines');
-    assert.equal((await app.fetch(new Request('https://demo-authd.23pass.com.au/pgadmin'))).headers.get('Location'), '/pgadmin/console');
-    assert.equal((await app.fetch(new Request('https://demo-authd.23pass.com.au/bastion'))).headers.get('Location'), '/bastion/access');
+    assert.equal((await app.fetch(new Request('https://authd.try23pass.com.au/grafana'))).headers.get('Location'), '/grafana/cluster');
+    assert.equal((await app.fetch(new Request('https://authd.try23pass.com.au/jenkins'))).headers.get('Location'), '/jenkins/pipelines');
+    assert.equal((await app.fetch(new Request('https://authd.try23pass.com.au/pgadmin'))).headers.get('Location'), '/pgadmin/console');
+    assert.equal((await app.fetch(new Request('https://authd.try23pass.com.au/bastion'))).headers.get('Location'), '/bastion/access');
   });
 
   it('enforces same-origin CSRF guard on browser POSTs, isolates demo sessions, and clears 23Pass cookies on reset', async () => {
@@ -153,7 +163,7 @@ describe('@23pass/demo-authd unit tests (zero-SDK upstream)', () => {
 
     // Cross-origin POST without Bearer/X-23Pass-Token is rejected (403)
     const crossOrigin = await app.fetch(
-      new Request('https://demo-authd.23pass.com.au/api/jenkins/trigger', {
+      new Request('https://authd.try23pass.com.au/api/jenkins/trigger', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -167,7 +177,7 @@ describe('@23pass/demo-authd unit tests (zero-SDK upstream)', () => {
 
     // Non-browser X-23Pass-Token API POST bypasses browser CSRF check
     const apiTokenPost = await app.fetch(
-      new Request('https://demo-authd.23pass.com.au/api/jenkins/trigger', {
+      new Request('https://authd.try23pass.com.au/api/jenkins/trigger', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -185,15 +195,15 @@ describe('@23pass/demo-authd unit tests (zero-SDK upstream)', () => {
 
     // Separate visitor session still sees untouched initial build count (418)
     const freshHtml = await (
-      await app.fetch(new Request('https://demo-authd.23pass.com.au/jenkins/pipelines'))
+      await app.fetch(new Request('https://authd.try23pass.com.au/jenkins/pipelines'))
     ).text();
     assertContains(freshHtml, '#418');
 
     // Reset session clears both prod & dev 23Pass cookies
     const resetRes = await app.fetch(
-      new Request('https://demo-authd.23pass.com.au/api/demo/reset-session', {
+      new Request('https://authd.try23pass.com.au/api/demo/reset-session', {
         method: 'POST',
-        headers: { Origin: 'https://demo-authd.23pass.com.au' },
+        headers: { Origin: 'https://authd.try23pass.com.au' },
       }),
     );
     assert.equal(resetRes.status, 200);
@@ -217,31 +227,31 @@ describe('@23pass/demo-authd unit tests (zero-SDK upstream)', () => {
     const { app } = createDemoAuthdApp(cfg);
 
     // Anonymous GET emits zero Set-Cookie, includes COOP & Permissions-Policy, and links all 6 demos
-    const homeRes = await app.fetch(new Request('https://demo-authd.23pass.com.au/'));
+    const homeRes = await app.fetch(new Request('https://authd.try23pass.com.au/'));
     assert.equal(homeRes.status, 200);
     assert.equal(homeRes.headers.get('Set-Cookie'), null);
     assert.equal(homeRes.headers.get('Cross-Origin-Opener-Policy'), 'same-origin');
     assertContains(homeRes.headers.get('Permissions-Policy'), 'camera=()');
     const html = await homeRes.text();
     assertContains(html, 'aria-label="23Pass live demos"');
-    assertContains(html, 'https://demo.23pass.com.au');
-    assertContains(html, 'https://demo-cloudflare.23pass.com.au');
-    assertContains(html, 'https://demo-enterprise-sso.23pass.com.au');
-    assertContains(html, 'https://demo-login.23pass.com.au');
-    assertContains(html, 'https://playground-oidc.23pass.com.au');
+    assertContains(html, 'https://try23pass.com.au');
+    assertContains(html, 'https://cloudflare.try23pass.com.au');
+    assertContains(html, 'https://sso.try23pass.com.au');
+    assertContains(html, 'https://login.try23pass.com.au');
+    assertContains(html, 'https://oidc.try23pass.com.au');
 
     // /robots.txt & trimmed /health
-    const robots = await app.fetch(new Request('https://demo-authd.23pass.com.au/robots.txt'));
+    const robots = await app.fetch(new Request('https://authd.try23pass.com.au/robots.txt'));
     assert.equal(robots.status, 200);
     const healthJson = (await (
-      await app.fetch(new Request('https://demo-authd.23pass.com.au/health'))
+      await app.fetch(new Request('https://authd.try23pass.com.au/health'))
     ).json()) as Record<string, unknown>;
     assert.equal(healthJson.revision, undefined);
     assert.equal(healthJson.started_at, undefined);
 
     // /api/ops/sidecar-status respects 2s cache and omits internal 127.0.0.1 loopback URL
-    const s1 = await app.fetch(new Request('https://demo-authd.23pass.com.au/api/ops/sidecar-status'));
-    const s2 = await app.fetch(new Request('https://demo-authd.23pass.com.au/api/ops/sidecar-status'));
+    const s1 = await app.fetch(new Request('https://authd.try23pass.com.au/api/ops/sidecar-status'));
+    const s2 = await app.fetch(new Request('https://authd.try23pass.com.au/api/ops/sidecar-status'));
     assert.equal(s1.status, 200);
     assert.equal(s2.status, 200);
     const s1Json = (await s1.json()) as Record<string, unknown>;
@@ -250,7 +260,7 @@ describe('@23pass/demo-authd unit tests (zero-SDK upstream)', () => {
 
     // /api/ops/whoami masks non-empty X-23Pass-User-Id and X-23Pass-Break-Glass
     const whoamiRes = await app.fetch(
-      new Request('https://demo-authd.23pass.com.au/api/ops/whoami', {
+      new Request('https://authd.try23pass.com.au/api/ops/whoami', {
         headers: {
           'X-23Pass-Verified': '1',
           'X-23Pass-User-Id': 'usr_sensitive_full_identifier_9999',
@@ -271,10 +281,10 @@ describe('@23pass/demo-authd unit tests (zero-SDK upstream)', () => {
 
     // Mutating POST mints HMAC-signed __Host-authd_demo_sid cookie; unsigned 32-hex cookie is ignored
     const triggerRes = await app.fetch(
-      new Request('https://demo-authd.23pass.com.au/api/jenkins/trigger', {
+      new Request('https://authd.try23pass.com.au/api/jenkins/trigger', {
         method: 'POST',
         headers: {
-          Origin: 'https://demo-authd.23pass.com.au',
+          Origin: 'https://authd.try23pass.com.au',
           Cookie: '__Host-authd_demo_sid=0123456789abcdef0123456789abcdef',
           'Content-Type': 'application/json',
         },
@@ -372,8 +382,8 @@ describe('@23pass/demo-authd unit tests (zero-SDK upstream)', () => {
       PASS23_ORIGIN_SHARED_SECRET: '',
     });
     const { app: misconfiguredApp } = createDemoAuthdApp(misconfiguredCfg);
-    assert.equal((await misconfiguredApp.fetch(new Request('https://demo-authd.23pass.com.au/'))).status, 503);
-    assert.equal((await misconfiguredApp.fetch(new Request('https://demo-authd.23pass.com.au/health'))).status, 200);
+    assert.equal((await misconfiguredApp.fetch(new Request('https://authd.try23pass.com.au/'))).status, 503);
+    assert.equal((await misconfiguredApp.fetch(new Request('https://authd.try23pass.com.au/health'))).status, 200);
 
     // Enforces constant-time match (403 on missing/wrong, 200 on exact secret)
     const enforcedCfg = loadDemoAuthdConfig({
@@ -381,17 +391,17 @@ describe('@23pass/demo-authd unit tests (zero-SDK upstream)', () => {
     });
     assert.equal(enforcedCfg.enforceOriginSecret, true);
     const { app: enforcedApp } = createDemoAuthdApp(enforcedCfg);
-    assert.equal((await enforcedApp.fetch(new Request('https://demo-authd.23pass.com.au/'))).status, 403);
+    assert.equal((await enforcedApp.fetch(new Request('https://authd.try23pass.com.au/'))).status, 403);
     assert.equal((
         await enforcedApp.fetch(
-          new Request('https://demo-authd.23pass.com.au/', {
+          new Request('https://authd.try23pass.com.au/', {
             headers: { 'X-23Pass-Origin-Secret': 'wrong-secret' },
           }),
         )
       ).status, 403);
     assert.equal((
         await enforcedApp.fetch(
-          new Request('https://demo-authd.23pass.com.au/', {
+          new Request('https://authd.try23pass.com.au/', {
             headers: { 'X-23Pass-Origin-Secret': 'demo-authd-origin-secret-0123456789' },
           }),
         )

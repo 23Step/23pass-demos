@@ -2,7 +2,7 @@
   "name": "@23pass/demo-cloudflare-worker",
   "version": "1.0.0",
   "private": true,
-  "description": "23Pass Cloudflare Worker Edge Route Guard Proxy (createCloudflareWorkerHandler) fronting a zero-SDK origin on demo-cloudflare.23pass.com.au",
+  "description": "23Pass Cloudflare Worker Edge Route Guard Proxy (createCloudflareWorkerHandler) fronting a zero-SDK origin on cloudflare.try23pass.com.au",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"

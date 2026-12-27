@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in any 23Pass demo application or live hosted demo (`demo.23pass.com.au`, `demo-enterprise-sso.23pass.com.au`, `demo-cloudflare.23pass.com.au`, `demo-authd.23pass.com.au`, `playground-oidc.23pass.com.au`), please **do not open a public GitHub issue**.
+If you discover a security vulnerability in any 23Pass demo application or live hosted demo (`try23pass.com.au`, `sso.try23pass.com.au`, `cloudflare.try23pass.com.au`, `authd.try23pass.com.au`, `oidc.try23pass.com.au`), please **do not open a public GitHub issue**.
 
 Instead, report it privately to:
 

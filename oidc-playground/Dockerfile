@@ -1,5 +1,5 @@
 # =============================================================================
-# 23Pass OIDC Playground & Debugger (playground-oidc.23pass.com.au)
+# 23Pass OIDC Playground & Debugger (oidc.try23pass.com.au)
 # Standalone multi-stage Node.js 22 container using published @23pass/node.
 # =============================================================================
 

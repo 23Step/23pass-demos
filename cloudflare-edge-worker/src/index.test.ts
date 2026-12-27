@@ -16,7 +16,7 @@ function assertContains(actual: unknown, expected: unknown): void {
 import type { SdkPolicySnapshot } from '@23pass/node';
 import { createDemoCloudflareWorker, type DemoCloudflareWorkerEnv } from './index.js';
 
-const DEMO_HOST = 'demo-cloudflare.23pass.com.au';
+const DEMO_HOST = 'cloudflare.try23pass.com.au';
 const ORIGIN_URL = 'https://origin.example.com';
 const ORIGIN_SECRET = 'cf-e2e-origin-shared-secret-value-1234567890';
 const SITE_KEY = 'pk_test_demo_cloudflare_site';
@@ -557,5 +557,78 @@ describe('@23pass/demo-cloudflare-worker E2E with zero-SDK origin', () => {
     assert.equal(pub.status, 200);
     assert.equal(originHits, 1);
     assert.equal(forwardedCookie, '__Host-cf_demo_sid=demo-sid-123');
+  });
+
+  it('returns 301 permanent redirect from legacy demo-cloudflare.23pass.com.au to cloudflare.try23pass.com.au preserving path and query', async () => {
+    let originCalls = 0;
+    const worker = createDemoCloudflareWorker({
+      upstreamFetch: async () => {
+        originCalls++;
+        return new Response('should not reach origin');
+      },
+    });
+    const { ctx } = createMockCtx();
+
+    // Production legacy hostname with explicit DEMO_HOSTNAME
+    const prodRes = await worker.fetch(
+      createCfRequest(
+        'https://demo-cloudflare.23pass.com.au/checkout?item=1',
+        {},
+        { colo: 'SYD', country: 'AU' },
+      ),
+      {
+        DEMO_HOSTNAME: 'cloudflare.try23pass.com.au',
+        PASS23_AUTH_ORIGIN: 'https://auth.23pass.com',
+        UPSTREAM_ORIGIN: ORIGIN_URL,
+      },
+      ctx,
+    );
+    assert.equal(prodRes.status, 301);
+    assert.equal(prodRes.headers.get('Location'), 'https://cloudflare.try23pass.com.au/checkout?item=1');
+    assert.equal(prodRes.headers.get('X-Content-Type-Options'), 'nosniff');
+    assert.equal(prodRes.headers.get('Cache-Control'), 'public, max-age=300');
+    assertContains(prodRes.headers.get('Strict-Transport-Security'), 'max-age=31536000');
+    assert.equal(originCalls, 0);
+
+    // Defaults to cloudflare.try23pass.com.au when DEMO_HOSTNAME is unset
+    const defaultRes = await worker.fetch(
+      createCfRequest('https://demo-cloudflare.23pass.com.au/checkout?item=1'),
+      {
+        PASS23_AUTH_ORIGIN: 'https://auth.23pass.com',
+        UPSTREAM_ORIGIN: ORIGIN_URL,
+      },
+      ctx,
+    );
+    assert.equal(defaultRes.status, 301);
+    assert.equal(defaultRes.headers.get('Location'), 'https://cloudflare.try23pass.com.au/checkout?item=1');
+    assert.equal(originCalls, 0);
+
+    // Dev legacy hostname redirects to configured dev canonical hostname
+    const devRes = await worker.fetch(
+      createCfRequest('https://dev-demo-cloudflare.23pass.com.au/shop/cart?ref=legacy'),
+      {
+        DEMO_HOSTNAME: 'dev-cloudflare.try23pass.com.au',
+        PASS23_AUTH_ORIGIN: 'https://dev-auth.23pass.com',
+        UPSTREAM_ORIGIN: ORIGIN_URL,
+      },
+      ctx,
+    );
+    assert.equal(devRes.status, 301);
+    assert.equal(devRes.headers.get('Location'), 'https://dev-cloudflare.try23pass.com.au/shop/cart?ref=legacy');
+    assert.equal(originCalls, 0);
+
+    // HTTP legacy request upgrades to HTTPS and omits HSTS header
+    const httpRes = await worker.fetch(
+      createCfRequest('http://demo-cloudflare.23pass.com.au/checkout?item=1'),
+      {
+        DEMO_HOSTNAME: 'cloudflare.try23pass.com.au',
+        UPSTREAM_ORIGIN: ORIGIN_URL,
+      },
+      ctx,
+    );
+    assert.equal(httpRes.status, 301);
+    assert.equal(httpRes.headers.get('Location'), 'https://cloudflare.try23pass.com.au/checkout?item=1');
+    assert.equal(httpRes.headers.get('Strict-Transport-Security'), null);
+    assert.equal(originCalls, 0);
   });
 });

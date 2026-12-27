@@ -1,6 +1,6 @@
 # =============================================================================
 # Meridian Australia — 23Pass Enterprise SSO & OIDC 3FA Live Demo
-# (demo-enterprise-sso.23pass.com.au)
+# (sso.try23pass.com.au)
 # Standalone multi-stage Node.js 22 container using published @23pass/node.
 # =============================================================================
 

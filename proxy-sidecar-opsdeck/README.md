@@ -1,6 +1,6 @@
 # OpsDeck AU — 23Pass™ Zero-Code Reverse Proxy Sidecar Demo
 
-Source code for **[demo-authd.23pass.com.au](https://demo-authd.23pass.com.au)** — a synthetic self-hosted DevOps suite (**Grafana**, **Jenkins**, **pgAdmin**, **SSH Bastion**) with **zero `@23pass/*` dependencies** in the upstream application, protected externally by **NGINX `auth_request`** + the published **`@23pass/authd`** sidecar:
+Source code for **[authd.try23pass.com.au](https://authd.try23pass.com.au)** — a synthetic self-hosted DevOps suite (**Grafana**, **Jenkins**, **pgAdmin**, **SSH Bastion**) with **zero `@23pass/*` dependencies** in the upstream application, protected externally by **NGINX `auth_request`** + the published **`@23pass/authd`** sidecar:
 
 - **Strict Upstream Isolation:** Root `package.json` depends only on `hono` and `@hono/node-server`. Inside the container, `@23pass/authd` is installed in an isolated `/sidecar` prefix and all 23Pass secrets are stripped via `env -u` before starting the upstream process.
 - **Live NGINX `auth_request` Enforcement:** Demonstrates `foreign_only` fast-path (`/grafana/*`), `standard` CI/DB gates (`/jenkins/*`, `/pgadmin/*`), `strong` 3FA SSH bastion (`/bastion/*`), hard `block_403` (`/api/pgadmin/sql-export`), `bypass_paths`, and headless `X-23Pass-Token` / `Bearer v2pqc.*` auth.

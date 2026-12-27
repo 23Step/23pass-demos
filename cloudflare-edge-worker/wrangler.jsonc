@@ -14,14 +14,14 @@
     }
   },
   "vars": {
-    "DEMO_HOSTNAME": "demo-cloudflare.example.com",
+    "DEMO_HOSTNAME": "cloudflare.try23pass.com.au",
     "PASS23_AUTH_ORIGIN": "https://auth.23pass.com",
     "PASS23_SITE_KEY": "pk_live_replace_me",
     "UPSTREAM_ORIGIN": "https://your-origin.example.com"
   }
   // Configure your own Custom Domain route when deploying to your Cloudflare zone:
   // "routes": [
-  //   { "pattern": "demo-cloudflare.example.com", "custom_domain": true }
+  //   { "pattern": "cloudflare.try23pass.com.au", "custom_domain": true }
   // ]
   //
   // Secrets (NEVER committed — set via `wrangler secret put`):
