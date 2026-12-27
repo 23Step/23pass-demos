@@ -1,6 +1,6 @@
 # Outback Supply Co. — Zero-SDK Origin (Cloudflare Edge Proxy Demo)
 
-Source code for the zero-SDK origin behind **[demo-cloudflare.23pass.com.au](https://demo-cloudflare.23pass.com.au)** (paired with [`../cloudflare-edge-worker`](../cloudflare-edge-worker)).
+Source code for the zero-SDK origin behind **[cloudflare.try23pass.com.au](https://cloudflare.try23pass.com.au)** (paired with [`../cloudflare-edge-worker`](../cloudflare-edge-worker)).
 
 - **Zero `@23pass/*` Origin Dependencies:** Installs only `hono` and `@hono/node-server`. All Route Guard enforcement (`302`, `401`, `403`, `/__23pass/callback`) happens externally at the Cloudflare Edge Worker before traffic ever wakes the origin.
 - **Fail-Closed Origin Lock:** Rejects direct origin requests missing the constant-time `X-23Pass-Origin-Secret` header injected by the Cloudflare Worker.

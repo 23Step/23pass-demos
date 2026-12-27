@@ -53,7 +53,7 @@ function createStubDiscoveryFetch(): typeof fetch {
 }
 
 describe('@23pass/demo-enterprise-sso unit tests', () => {
-  const DEMO_ORIGIN = 'https://demo-enterprise-sso.23pass.com.au';
+  const DEMO_ORIGIN = 'https://sso.try23pass.com.au';
 
   it('loads production and dev scale-to-zero Cloud Run defaults cleanly', () => {
     const prod = loadDemoEnterpriseSsoConfig({
@@ -62,17 +62,26 @@ describe('@23pass/demo-enterprise-sso unit tests', () => {
       CLOUD_RUN_REGION: 'australia-southeast1',
     });
     assert.equal(prod.port, 8080);
-    assert.equal(prod.hostname, 'demo-enterprise-sso.23pass.com.au');
-    assert.equal(prod.publicOrigin, 'https://demo-enterprise-sso.23pass.com.au');
+    assert.equal(prod.hostname, 'sso.try23pass.com.au');
+    assert.equal(prod.publicOrigin, 'https://sso.try23pass.com.au');
     assert.equal(prod.authOrigin, 'https://auth.23pass.com');
     assert.equal(prod.appOrigin, 'https://app.23pass.com.au');
-    assert.equal(prod.bankDemoOrigin, 'https://demo.23pass.com.au');
+    assert.equal(prod.bankDemoOrigin, 'https://try23pass.com.au');
     assert.equal(prod.allowInsecureLocalCookie, false);
     assert.equal(prod.isConfigured, false);
     assert.equal(prod.runtime.scaleToZero, true);
 
     assert.equal(deriveAppOriginFromAuth('https://dev-auth.23pass.com'), 'https://dev-app.23pass.com.au');
-    assert.equal(deriveBankDemoOriginFromHost('dev-demo-enterprise-sso.23pass.com.au'), 'https://dev-demo.23pass.com.au');
+    assert.equal(deriveBankDemoOriginFromHost('dev-sso.try23pass.com.au'), 'https://dev.try23pass.com.au');
+    const dev = loadDemoEnterpriseSsoConfig({
+      PASS23_DEMO_SSO_HOSTNAME: 'dev-sso.try23pass.com.au',
+      PASS23_AUTH_ORIGIN: 'https://dev-auth.23pass.com',
+    });
+    assert.equal(dev.bankDemoOrigin, 'https://dev.try23pass.com.au');
+    assert.equal(dev.authdDemoOrigin, 'https://dev-authd.try23pass.com.au');
+    assert.equal(dev.cloudflareDemoOrigin, 'https://dev-cloudflare.try23pass.com.au');
+    assert.equal(dev.loginDemoOrigin, 'https://dev-login.try23pass.com.au');
+    assert.equal(dev.playgroundOidcOrigin, 'https://dev-oidc.try23pass.com.au');
     assert.equal(buildAcrValue('strong', true), 'urn:23pass:strength:strong:hwk');
     assert.equal(satisfiesStrengthTier('standard', 'lite'), true);
     assert.equal(satisfiesStrengthTier('lite', 'standard'), false);
@@ -80,7 +89,7 @@ describe('@23pass/demo-enterprise-sso unit tests', () => {
 
   it('serves /health, /robots.txt, all HTML pages, and discovery JSON when unconfigured', async () => {
     const config = loadDemoEnterpriseSsoConfig({
-      PASS23_DEMO_SSO_HOSTNAME: 'demo-enterprise-sso.23pass.com.au',
+      PASS23_DEMO_SSO_HOSTNAME: 'sso.try23pass.com.au',
       PASS23_AUTH_ORIGIN: 'https://auth.23pass.com',
       ALLOW_INSECURE_LOCAL_COOKIE: 'false',
     });
@@ -91,7 +100,7 @@ describe('@23pass/demo-enterprise-sso unit tests', () => {
     assert.equal(health.status, 200);
     const healthJson = (await health.json()) as Record<string, unknown>;
     assert.equal(healthJson.ok, true);
-    assert.equal(healthJson.hostname, 'demo-enterprise-sso.23pass.com.au');
+    assert.equal(healthJson.hostname, 'sso.try23pass.com.au');
     assert.equal(healthJson.oidc_configured, false);
 
     const robots = await app.request(`${DEMO_ORIGIN}/robots.txt`);
@@ -124,7 +133,7 @@ describe('@23pass/demo-enterprise-sso unit tests', () => {
 
   it('enforces Origin-Secret, same-origin CSRF, open-redirect blocking, and cross-browser state isolation', async () => {
     const config = loadDemoEnterpriseSsoConfig({
-      PASS23_DEMO_SSO_HOSTNAME: 'demo-enterprise-sso.23pass.com.au',
+      PASS23_DEMO_SSO_HOSTNAME: 'sso.try23pass.com.au',
       PASS23_AUTH_ORIGIN: 'https://auth.23pass.com',
       PASS23_OIDC_CLIENT_ID: 'p23oidc_unit_test_client',
       PASS23_COOKIE_SECRET: 'unit-test-cookie-secret-32-bytes-minimum',
@@ -196,7 +205,7 @@ describe('@23pass/demo-enterprise-sso unit tests', () => {
     assert.throws(() => createDemoEnterpriseSsoApp(insecureProdConfig), /PASS23_COOKIE_SECRET/);
 
     const config = loadDemoEnterpriseSsoConfig({
-      PASS23_DEMO_SSO_HOSTNAME: 'demo-enterprise-sso.23pass.com.au',
+      PASS23_DEMO_SSO_HOSTNAME: 'sso.try23pass.com.au',
       PASS23_AUTH_ORIGIN: 'https://auth.23pass.com',
       PASS23_OIDC_CLIENT_ID: 'p23oidc_unit_test_client',
       PASS23_COOKIE_SECRET: 'unit-test-cookie-secret-32-bytes-minimum',
@@ -232,11 +241,11 @@ describe('@23pass/demo-enterprise-sso unit tests', () => {
     assert.equal(homeRes.headers.get('Cross-Origin-Opener-Policy'), 'same-origin');
     const html = await homeRes.text();
     assertContains(html, 'aria-label="23Pass live demos"');
-    assertContains(html, 'https://demo.23pass.com.au');
-    assertContains(html, 'https://demo-authd.23pass.com.au');
-    assertContains(html, 'https://demo-cloudflare.23pass.com.au');
-    assertContains(html, 'https://demo-login.23pass.com.au');
-    assertContains(html, 'https://playground-oidc.23pass.com.au');
+    assertContains(html, 'https://try23pass.com.au');
+    assertContains(html, 'https://authd.try23pass.com.au');
+    assertContains(html, 'https://cloudflare.try23pass.com.au');
+    assertContains(html, 'https://login.try23pass.com.au');
+    assertContains(html, 'https://oidc.try23pass.com.au');
     assertContains(html, 'https://23pass.com.au/identity#live-demo');
     assertContains(html, 'https://23pass.com.au/pricing');
     assertContains(html, 'Start Free Sandbox');

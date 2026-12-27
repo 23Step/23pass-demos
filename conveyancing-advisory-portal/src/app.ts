@@ -101,7 +101,7 @@ function containsDisallowedUrlText(value: string): boolean {
 }
 
 const ALLOWED_DEMO_WRAPPER_HOSTS = new Set<string>([
-  'demo.23pass.com.au',
+  'try23pass.com.au',
   '23pass.com.au',
   'docs.23pass.com.au',
 ]);

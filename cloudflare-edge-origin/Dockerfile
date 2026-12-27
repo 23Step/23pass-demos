@@ -1,5 +1,5 @@
 # =============================================================================
-# Outback Supply Co. — Zero-SDK Origin (demo-cloudflare.23pass.com.au)
+# Outback Supply Co. — Zero-SDK Origin (cloudflare.try23pass.com.au)
 # Standalone multi-stage Node.js 22 container installing ZERO @23pass/* SDKs.
 # All Route Guard enforcement runs at the Cloudflare Edge Worker
 # (`../cloudflare-edge-worker`).

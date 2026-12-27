@@ -1,12 +1,12 @@
-export const DEFAULT_PLAYGROUND_HOSTNAME = 'playground-oidc.23pass.com.au';
+export const DEFAULT_PLAYGROUND_HOSTNAME = 'oidc.try23pass.com.au';
 export const DEFAULT_AUTH_ORIGIN = 'https://auth.23pass.com';
 export const DEFAULT_APP_ORIGIN = 'https://app.23pass.com.au';
 export const DEFAULT_SITE_ORIGIN = 'https://23pass.com.au';
-export const DEFAULT_DEMO_ORIGIN = 'https://demo.23pass.com.au';
-export const DEFAULT_DEMO_AUTHD_ORIGIN = 'https://demo-authd.23pass.com.au';
-export const DEFAULT_DEMO_CLOUDFLARE_ORIGIN = 'https://demo-cloudflare.23pass.com.au';
-export const DEFAULT_DEMO_SSO_ORIGIN = 'https://demo-enterprise-sso.23pass.com.au';
-export const DEFAULT_DEMO_LOGIN_ORIGIN = 'https://demo-login.23pass.com.au';
+export const DEFAULT_DEMO_ORIGIN = 'https://try23pass.com.au';
+export const DEFAULT_DEMO_AUTHD_ORIGIN = 'https://authd.try23pass.com.au';
+export const DEFAULT_DEMO_CLOUDFLARE_ORIGIN = 'https://cloudflare.try23pass.com.au';
+export const DEFAULT_DEMO_SSO_ORIGIN = 'https://sso.try23pass.com.au';
+export const DEFAULT_DEMO_LOGIN_ORIGIN = 'https://login.try23pass.com.au';
 
 export type OidcResponseType = 'code' | 'id_token';
 export type OidcResponseMode = 'query' | 'form_post';
@@ -298,7 +298,7 @@ export function deriveDemoOriginForEnv(
       }
     })();
   if (isDev && supportsDevPrefix) {
-    return `https://dev-${subdomain}.23pass.com.au`;
+    return subdomain ? `https://dev-${subdomain}.try23pass.com.au` : 'https://dev.try23pass.com.au';
   }
   return fallback;
 }
@@ -329,23 +329,23 @@ export function loadPlaygroundOidcConfig(
   const siteOrigin = normalizeOrigin(env.PASS23_SITE_ORIGIN, DEFAULT_SITE_ORIGIN);
   const demoOrigin = normalizeOrigin(
     env.PASS23_DEMO_ORIGIN ?? env.PASS23_SDK_DEMO_ORIGIN,
-    deriveDemoOriginForEnv(hostname, authOrigin, 'demo', DEFAULT_DEMO_ORIGIN),
+    deriveDemoOriginForEnv(hostname, authOrigin, '', DEFAULT_DEMO_ORIGIN),
   );
   const demoAuthdOrigin = normalizeOrigin(
     env.PASS23_DEMO_AUTHD_ORIGIN ?? env.PASS23_AUTHD_DEMO_ORIGIN,
-    deriveDemoOriginForEnv(hostname, authOrigin, 'demo-authd', DEFAULT_DEMO_AUTHD_ORIGIN),
+    deriveDemoOriginForEnv(hostname, authOrigin, 'authd', DEFAULT_DEMO_AUTHD_ORIGIN),
   );
   const demoCloudflareOrigin = normalizeOrigin(
     env.PASS23_DEMO_CLOUDFLARE_ORIGIN ?? env.PASS23_CLOUDFLARE_DEMO_ORIGIN,
-    deriveDemoOriginForEnv(hostname, authOrigin, 'demo-cloudflare', DEFAULT_DEMO_CLOUDFLARE_ORIGIN, false),
+    deriveDemoOriginForEnv(hostname, authOrigin, 'cloudflare', DEFAULT_DEMO_CLOUDFLARE_ORIGIN),
   );
   const demoSsoOrigin = normalizeOrigin(
     env.PASS23_DEMO_SSO_ORIGIN ?? env.PASS23_SSO_DEMO_ORIGIN,
-    deriveDemoOriginForEnv(hostname, authOrigin, 'demo-enterprise-sso', DEFAULT_DEMO_SSO_ORIGIN),
+    deriveDemoOriginForEnv(hostname, authOrigin, 'sso', DEFAULT_DEMO_SSO_ORIGIN),
   );
   const demoLoginOrigin = normalizeOrigin(
     env.PASS23_DEMO_LOGIN_ORIGIN ?? env.PASS23_LOGIN_DEMO_ORIGIN,
-    deriveDemoOriginForEnv(hostname, authOrigin, 'demo-login', DEFAULT_DEMO_LOGIN_ORIGIN),
+    deriveDemoOriginForEnv(hostname, authOrigin, 'login', DEFAULT_DEMO_LOGIN_ORIGIN),
   );
 
   const defaultClientId = (env.PASS23_OIDC_CLIENT_ID ?? '').trim();

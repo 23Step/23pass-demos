@@ -1,6 +1,6 @@
 # Harbour Conveyancing & Advisory — 23Pass™ Live Portal Demo
 
-Source code for **[demo.23pass.com.au](https://demo.23pass.com.au)** — a synthetic Australian **Conveyancing, Legal & Accounting Client Portal** demonstrating the full 23Pass platform end-to-end with `@23pass/node`:
+Source code for **[try23pass.com.au](https://try23pass.com.au)** — a synthetic Australian **Conveyancing, Legal & Accounting Client Portal** demonstrating the full 23Pass platform end-to-end with `@23pass/node`:
 
 - **Route Guard (`@23pass/node`)**: Live ETag policy sync (`GET /api/v1/policy`), `<0.1 ms` offline `AES-256-GCM` session cookies, `ML-DSA-87` post-quantum signatures, and per-route assurance tiers:
   - `GET /banking/accounts` — Domestic AU fast-path (`foreign_only`) for Client Matters & Trust Ledgers

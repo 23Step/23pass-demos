@@ -1,5 +1,5 @@
 /**
- * 23Pass Cloudflare Worker Edge Route Guard Proxy (`demo-cloudflare.23pass.com.au`).
+ * 23Pass Cloudflare Worker Edge Route Guard Proxy (`cloudflare.try23pass.com.au`).
  *
  * Demonstrates a real customer-owned Cloudflare Worker running `@23pass/node`'s
  * `createCloudflareWorkerHandler` directly on a custom domain in front of an
@@ -24,6 +24,11 @@ import {
 } from '@23pass/node';
 
 const WORKER_TAG = 'pass23-demo-cloudflare';
+const DEFAULT_DEMO_HOSTNAME = 'cloudflare.try23pass.com.au';
+const LEGACY_CLOUDFLARE_DEMO_HOSTNAMES: ReadonlySet<string> = new Set([
+  'demo-cloudflare.23pass.com.au',
+  'dev-demo-cloudflare.23pass.com.au',
+]);
 const UPSTREAM_FETCH_TIMEOUT_MS = 25_000;
 
 /** Client-legitimate 23Pass headers evaluated by Pass23Guard (not counted as forged identity headers). */
@@ -89,6 +94,18 @@ type EdgeRequest = Request | CloudflareIncomingRequest;
 function sanitizeHeaderValue(raw: unknown, maxLen = 96): string {
   if (typeof raw !== 'string') return '';
   return raw.replace(/[\r\n\x00-\x1f\x7f]/g, '').trim().slice(0, maxLen);
+}
+
+function resolveCanonicalHostname(raw: string | undefined): string {
+  const cleaned = (raw ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/.*$/, '');
+  if (cleaned && /^[a-z0-9.-]+(?::\d{1,5})?$/.test(cleaned)) {
+    return cleaned;
+  }
+  return DEFAULT_DEMO_HOSTNAME;
 }
 
 function extractCfProps(request: EdgeRequest): ExtendedCfProperties {
@@ -570,11 +587,31 @@ export function createDemoCloudflareWorker(options: DemoCloudflareWorkerOptions 
       ctx: ExecutionContext,
     ): Promise<Response> {
       const incomingUrl = new URL(request.url);
+      const incomingHostname = incomingUrl.hostname.toLowerCase();
+      const canonicalHostname = resolveCanonicalHostname(env.DEMO_HOSTNAME);
       const isHttps = incomingUrl.protocol === 'https:';
-      const isDevHost = incomingUrl.hostname.toLowerCase().startsWith('dev-');
+      const isDevHost = incomingHostname.startsWith('dev-');
       const cf = extractCfProps(request);
       const colo = sanitizeHeaderValue(cf.colo, 16).toUpperCase();
       const requestId = extractEdgeRequestId(request);
+
+      // Permanent 301 redirect from legacy *.23pass.com.au hostnames to canonical try23pass.com.au host
+      if (
+        LEGACY_CLOUDFLARE_DEMO_HOSTNAMES.has(incomingHostname) &&
+        canonicalHostname !== incomingHostname
+      ) {
+        const redirectLocation = `https://${canonicalHostname}${incomingUrl.pathname}${incomingUrl.search}`;
+        return new Response(null, {
+          status: 301,
+          headers: buildEdgeSecurityHeaders(isHttps, {
+            Location: redirectLocation,
+            'Cache-Control': 'public, max-age=300',
+            'X-23Pass-Edge-Worker': WORKER_TAG,
+            'X-23Pass-Request-Id': requestId,
+            ...(colo ? { 'X-CF-Edge-Colo': colo } : {}),
+          }),
+        });
+      }
 
       const siteKey = (env.PASS23_SITE_KEY ?? '').trim();
       const secretKey = (env.PASS23_SECRET_KEY ?? '').trim();
@@ -588,7 +625,7 @@ export function createDemoCloudflareWorker(options: DemoCloudflareWorkerOptions 
         const payload = {
           ok: true,
           worker: WORKER_TAG,
-          hostname: (env.DEMO_HOSTNAME ?? incomingUrl.hostname).trim(),
+          hostname: canonicalHostname,
           colo: colo || 'local',
           country: sanitizeHeaderValue(cf.country, 8) || null,
           guard_configured: isConfigured,

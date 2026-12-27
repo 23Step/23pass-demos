@@ -33,7 +33,7 @@ const SHARED_SECRET = 'test-origin-shared-secret-32-chars-minimum';
 
 function buildApp(overrides: Record<string, string | undefined> = {}) {
   const config = loadOriginConfig({
-    PASS23_DEMO_CLOUDFLARE_HOSTNAME: 'demo-cloudflare.23pass.com.au',
+    PASS23_DEMO_CLOUDFLARE_HOSTNAME: 'cloudflare.try23pass.com.au',
     PASS23_ENFORCE_ORIGIN_SECRET: 'true',
     PASS23_ORIGIN_SHARED_SECRET: SHARED_SECRET,
     CLOUD_RUN_REGION: 'australia-southeast1',
@@ -60,14 +60,14 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
   it('blocks direct origin requests missing or mismatching X-23Pass-Origin-Secret while allowing /health', async () => {
     const app = buildApp();
 
-    const health = await app.fetch(new Request('https://demo-cloudflare.23pass.com.au/health'));
+    const health = await app.fetch(new Request('https://cloudflare.try23pass.com.au/health'));
     assert.equal(health.status, 200);
     const healthJson = (await health.json()) as Record<string, unknown>;
     assert.equal(healthJson.ok, true);
     assert.equal(healthJson.sdk_packages_installed, 0);
     assert.equal(healthJson.origin_secret_enforced, true);
 
-    const missing = await app.fetch(new Request('https://demo-cloudflare.23pass.com.au/'));
+    const missing = await app.fetch(new Request('https://cloudflare.try23pass.com.au/'));
     assert.equal(missing.status, 403);
     assertMatchObject((await missing.json()) as Record<string, unknown>, {
       ok: false,
@@ -75,14 +75,14 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
     });
 
     const wrong = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/', {
+      new Request('https://cloudflare.try23pass.com.au/', {
         headers: { 'X-23Pass-Origin-Secret': 'wrong-secret' },
       }),
     );
     assert.equal(wrong.status, 403);
 
     const allowed = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/', {
+      new Request('https://cloudflare.try23pass.com.au/', {
         headers: {
           'X-23Pass-Origin-Secret': SHARED_SECRET,
           'X-CF-Edge-Worker': 'pass23-demo-cloudflare',
@@ -120,7 +120,7 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
 
     for (const p of paths) {
       const res = await app.fetch(
-        new Request(`https://demo-cloudflare.23pass.com.au${p}`, {
+        new Request(`https://cloudflare.try23pass.com.au${p}`, {
           headers: {
             'X-CF-Edge-Worker': 'pass23-demo-cloudflare',
             'X-CF-Edge-Configured': '1',
@@ -140,7 +140,7 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
     const app = buildApp();
     const baseHeaders = {
       'X-23Pass-Origin-Secret': SHARED_SECRET,
-      Origin: 'https://demo-cloudflare.23pass.com.au',
+      Origin: 'https://cloudflare.try23pass.com.au',
       'X-CF-Edge-Worker': 'pass23-demo-cloudflare',
       'X-CF-Edge-Colo': 'SYD',
       'X-CF-Edge-Configured': '1',
@@ -153,7 +153,7 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
 
     // 1. Add item to cart and capture demo session cookie
     const addRes = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/api/cart/items', {
+      new Request('https://cloudflare.try23pass.com.au/api/cart/items', {
         method: 'POST',
         headers: { ...baseHeaders, 'Content-Type': 'application/json' },
         body: JSON.stringify({ sku: 'OSC-MRN-320' }),
@@ -166,7 +166,7 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
 
     // 2. Reserve AU drop (and verify 409 duplicate protection)
     const dropRes = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/api/drops/reserve', {
+      new Request('https://cloudflare.try23pass.com.au/api/drops/reserve', {
         method: 'POST',
         headers: { ...baseHeaders, 'Content-Type': 'application/json', Cookie: sidCookie },
         body: JSON.stringify({ drop_id: 'drop-uluru-swag' }),
@@ -174,7 +174,7 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
     );
     assert.equal(dropRes.status, 201);
     const dupRes = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/api/drops/reserve', {
+      new Request('https://cloudflare.try23pass.com.au/api/drops/reserve', {
         method: 'POST',
         headers: { ...baseHeaders, 'Content-Type': 'application/json', Cookie: sidCookie },
         body: JSON.stringify({ drop_id: 'drop-uluru-swag' }),
@@ -184,7 +184,7 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
 
     // 3. Submit checkout order
     const orderRes = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/api/checkout/orders', {
+      new Request('https://cloudflare.try23pass.com.au/api/checkout/orders', {
         method: 'POST',
         headers: { ...baseHeaders, 'Content-Type': 'application/json', Cookie: sidCookie },
         body: JSON.stringify({ shipping_region: 'Perth, WA 6000' }),
@@ -196,7 +196,7 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
 
     // 4. Refund that order via Merchant Admin API
     const refundRes = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/api/merchant/refund', {
+      new Request('https://cloudflare.try23pass.com.au/api/merchant/refund', {
         method: 'POST',
         headers: { ...baseHeaders, 'Content-Type': 'application/json', Cookie: sidCookie },
         body: JSON.stringify({ order_id: orderJson.order.orderId }),
@@ -210,7 +210,7 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
 
     // 5. Reset session expires both prod and dev 23Pass cookies
     const resetRes = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/api/demo/reset-session', {
+      new Request('https://cloudflare.try23pass.com.au/api/demo/reset-session', {
         method: 'POST',
         headers: { ...baseHeaders, Cookie: sidCookie },
       }),
@@ -225,7 +225,7 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
     const app = buildApp();
 
     const csrfBlocked = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/api/checkout/orders', {
+      new Request('https://cloudflare.try23pass.com.au/api/checkout/orders', {
         method: 'POST',
         headers: {
           'X-23Pass-Origin-Secret': SHARED_SECRET,
@@ -238,7 +238,7 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
     assert.equal(csrfBlocked.status, 403);
 
     const webhookOk = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/api/webhooks/shipping', {
+      new Request('https://cloudflare.try23pass.com.au/api/webhooks/shipping', {
         method: 'POST',
         headers: {
           'X-23Pass-Origin-Secret': SHARED_SECRET,
@@ -252,11 +252,11 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
     assert.equal(webhookOk.status, 200);
 
     const echoRes = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/api/inspector/echo', {
+      new Request('https://cloudflare.try23pass.com.au/api/inspector/echo', {
         method: 'POST',
         headers: {
           'X-23Pass-Origin-Secret': SHARED_SECRET,
-          Origin: 'https://demo-cloudflare.23pass.com.au',
+          Origin: 'https://cloudflare.try23pass.com.au',
           'X-CF-Edge-Worker': 'pass23-demo-cloudflare',
           'X-CF-Edge-Spoof-Stripped': '3',
           'X-CF-Edge-Spoof-Names': 'X-23Pass-Verified,X-23Pass-Strength,X-23Pass-User-Id',
@@ -275,18 +275,18 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
       PASS23_ENFORCE_ORIGIN_SECRET: 'true',
       PASS23_ORIGIN_SHARED_SECRET: '',
     });
-    const blocked = await misconfigured.fetch(new Request('https://demo-cloudflare.23pass.com.au/'));
+    const blocked = await misconfigured.fetch(new Request('https://cloudflare.try23pass.com.au/'));
     assert.equal(blocked.status, 503);
     assert.equal(blocked.headers.get('X-Content-Type-Options'), 'nosniff');
 
     const app = buildApp();
     // Unverified refund request is blocked with 403 at origin defense-in-depth
     const unverifiedRefund = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/api/merchant/refund', {
+      new Request('https://cloudflare.try23pass.com.au/api/merchant/refund', {
         method: 'POST',
         headers: {
           'X-23Pass-Origin-Secret': SHARED_SECRET,
-          Origin: 'https://demo-cloudflare.23pass.com.au',
+          Origin: 'https://cloudflare.try23pass.com.au',
           'Content-Type': 'application/json',
           'X-23Pass-Verified': '0',
         },
@@ -297,27 +297,27 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
 
     // Home HTML renders cross-links to all 6 live demo sites
     const home = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/', {
+      new Request('https://cloudflare.try23pass.com.au/', {
         headers: { 'X-23Pass-Origin-Secret': SHARED_SECRET },
       }),
     );
     const html = await home.text();
-    assertContains(html, 'https://demo.23pass.com.au');
-    assertContains(html, 'https://demo-authd.23pass.com.au');
-    assertContains(html, 'https://demo-enterprise-sso.23pass.com.au');
-    assertContains(html, 'https://demo-login.23pass.com.au');
-    assertContains(html, 'https://playground-oidc.23pass.com.au');
+    assertContains(html, 'https://try23pass.com.au');
+    assertContains(html, 'https://authd.try23pass.com.au');
+    assertContains(html, 'https://sso.try23pass.com.au');
+    assertContains(html, 'https://login.try23pass.com.au');
+    assertContains(html, 'https://oidc.try23pass.com.au');
     assertContains(html, 'https://23pass.com.au/identity#live-demo');
     assertContains(html, 'https://23pass.com.au/pricing');
     assertContains(html, 'https://app.23pass.com.au/admin');
 
     // 18+ Age-Gated Checkout stamps age:18+ with zero DOB stored
     const ageCheckout = await app.fetch(
-      new Request('https://demo-cloudflare.23pass.com.au/api/checkout/orders', {
+      new Request('https://cloudflare.try23pass.com.au/api/checkout/orders', {
         method: 'POST',
         headers: {
           'X-23Pass-Origin-Secret': SHARED_SECRET,
-          Origin: 'https://demo-cloudflare.23pass.com.au',
+          Origin: 'https://cloudflare.try23pass.com.au',
           'X-CF-Edge-Worker': 'pass23-demo-cloudflare',
           'X-23Pass-Verified': '1',
           'X-23Pass-Strength': 'standard',
@@ -352,11 +352,11 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
       { 'X-23Pass-Verified': '1', 'X-23Pass-Strength': 'lite' },
     ]) {
       const blockedAge = await app.fetch(
-        new Request('https://demo-cloudflare.23pass.com.au/api/checkout/orders', {
+        new Request('https://cloudflare.try23pass.com.au/api/checkout/orders', {
           method: 'POST',
           headers: {
             'X-23Pass-Origin-Secret': SHARED_SECRET,
-            Origin: 'https://demo-cloudflare.23pass.com.au',
+            Origin: 'https://cloudflare.try23pass.com.au',
             'X-CF-Edge-Worker': 'pass23-demo-cloudflare',
             'Content-Type': 'application/json',
             ...badHeaders,
@@ -391,9 +391,9 @@ describe('@23pass/demo-cloudflare-origin (Outback Supply Co. zero-SDK origin)', 
     assert.equal(prodCloudRunCfg.enforceOriginSecret, true);
 
     const prodApp = createDemoCloudflareOriginApp(prodNodeEnvCfg);
-    const blockedRes = await prodApp.fetch(new Request('https://demo-cloudflare.23pass.com.au/'));
+    const blockedRes = await prodApp.fetch(new Request('https://cloudflare.try23pass.com.au/'));
     assert.equal(blockedRes.status, 503);
-    const healthRes = await prodApp.fetch(new Request('https://demo-cloudflare.23pass.com.au/health'));
+    const healthRes = await prodApp.fetch(new Request('https://cloudflare.try23pass.com.au/health'));
     assert.equal(healthRes.status, 200);
 
     // Local dev without secret still defaults to false

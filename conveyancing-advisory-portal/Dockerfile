@@ -1,5 +1,5 @@
 # =============================================================================
-# Harbour Conveyancing & Advisory — 23Pass Live Portal Demo (demo.23pass.com.au)
+# Harbour Conveyancing & Advisory — 23Pass Live Portal Demo (try23pass.com.au)
 # Standalone multi-stage Node.js 22 container using published @23pass/node.
 # =============================================================================
 

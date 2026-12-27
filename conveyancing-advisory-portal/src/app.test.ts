@@ -15,7 +15,7 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     });
 
     assert.equal(cfg.port, 8080);
-    assert.equal(cfg.hostname, 'demo.23pass.com.au');
+    assert.equal(cfg.hostname, 'try23pass.com.au');
     assert.equal(cfg.authOrigin, 'https://auth.23pass.com');
     assert.equal(cfg.identityOrigin, 'https://app.23pass.com.au');
     assert.equal(cfg.verifyOrigin, 'https://www.23verify.com.au');
@@ -62,12 +62,12 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     });
     const { app } = createDemoPortalApp(cfg);
 
-    const healthRes = await app.fetch(new Request('https://demo.23pass.com.au/health'));
+    const healthRes = await app.fetch(new Request('https://try23pass.com.au/health'));
     assert.equal(healthRes.status, 200);
     const health = (await healthRes.json()) as Record<string, unknown>;
     assert.equal(health.ok, true);
     assert.equal(health.configured, false);
-    assert.equal(health.hostname, 'demo.23pass.com.au');
+    assert.equal(health.hostname, 'try23pass.com.au');
     assert.equal(health.identity_origin, 'https://app.23pass.com.au');
     assert.equal(health.revision, undefined);
 
@@ -87,7 +87,7 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
       '/api-lab',
       '/setup',
     ]) {
-      const res = await app.fetch(new Request(`https://demo.23pass.com.au${path}`));
+      const res = await app.fetch(new Request(`https://try23pass.com.au${path}`));
       assert.equal(res.status, 200, `Expected 200 for ${path}`);
       assert.equal(res.headers.get('X-Content-Type-Options'), 'nosniff');
       assert.equal(res.headers.get('X-Frame-Options'), 'DENY');
@@ -95,15 +95,15 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
       assert.ok(html.includes('Harbour Conveyancing &amp; Advisory'), `Expected brand on ${path}`);
     }
 
-    const notFoundRes = await app.fetch(new Request('https://demo.23pass.com.au/unknown-route'));
+    const notFoundRes = await app.fetch(new Request('https://try23pass.com.au/unknown-route'));
     assert.equal(notFoundRes.status, 404);
 
     const actionRes = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/actions/home-loan', {
+      new Request('https://try23pass.com.au/api/actions/home-loan', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Origin: 'https://demo.23pass.com.au',
+          Origin: 'https://try23pass.com.au',
         },
         body: JSON.stringify({
           applicantName: 'Olivia Henderson',
@@ -116,7 +116,7 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(actionRes.status, 503);
 
     const identityNoOrigin = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/identity/sessions', {
+      new Request('https://try23pass.com.au/api/identity/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'document_selfie' }),
@@ -125,11 +125,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(identityNoOrigin.status, 403);
 
     const identityUnconf = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/identity/sessions', {
+      new Request('https://try23pass.com.au/api/identity/sessions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Origin: 'https://demo.23pass.com.au',
+          Origin: 'https://try23pass.com.au',
         },
         body: JSON.stringify({ type: 'document_selfie' }),
       }),
@@ -145,12 +145,12 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     });
     const { app } = createDemoPortalApp(cfg);
 
-    assert.equal((await app.fetch(new Request('https://demo.23pass.com.au/health'))).status, 200);
-    assert.equal((await app.fetch(new Request('https://demo.23pass.com.au/'))).status, 403);
+    assert.equal((await app.fetch(new Request('https://try23pass.com.au/health'))).status, 200);
+    assert.equal((await app.fetch(new Request('https://try23pass.com.au/'))).status, 403);
     assert.equal(
       (
         await app.fetch(
-          new Request('https://demo.23pass.com.au/', {
+          new Request('https://try23pass.com.au/', {
             headers: { 'X-23Pass-Origin-Secret': 'wrong' },
           }),
         )
@@ -159,7 +159,7 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     );
 
     const okRes = await app.fetch(
-      new Request('https://demo.23pass.com.au/', {
+      new Request('https://try23pass.com.au/', {
         headers: { 'X-23Pass-Origin-Secret': 'origin-lock-secret-test-value' },
       }),
     );
@@ -172,7 +172,7 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
         PASS23_ORIGIN_SHARED_SECRET: '',
       }),
     ).app;
-    assert.equal((await misconf.fetch(new Request('https://demo.23pass.com.au/'))).status, 503);
+    assert.equal((await misconf.fetch(new Request('https://try23pass.com.au/'))).status, 503);
   });
 
   it('isolates Identity/Verify/Vault sessions per HMAC cookie, blocks IDOR, CSRF, custom uploads, phishing URLs, and oversized bodies', async () => {
@@ -190,7 +190,7 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
         return Response.json({
           version: 1,
           site_key: 'pk_test_demo',
-          hostname: 'demo.23pass.com.au',
+          hostname: 'try23pass.com.au',
           display_name: 'Harbour Conveyancing & Advisory',
           status: 'active',
           mode: 'enforce',
@@ -321,17 +321,17 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
 
     const { app } = createDemoPortalApp(cfg);
 
-    const homeRes = await app.fetch(new Request('https://demo.23pass.com.au/'));
+    const homeRes = await app.fetch(new Request('https://try23pass.com.au/'));
     assert.equal(homeRes.status, 200);
     assert.equal(homeRes.headers.get('Set-Cookie'), null);
     assert.match(homeRes.headers.get('Content-Security-Policy') ?? '', /script-src 'self' 'nonce-[A-Za-z0-9_-]+'/);
 
     const idCreate = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/identity/sessions', {
+      new Request('https://try23pass.com.au/api/identity/sessions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Origin: 'https://demo.23pass.com.au',
+          Origin: 'https://try23pass.com.au',
           'Sec-Fetch-Site': 'same-origin',
         },
         body: JSON.stringify({
@@ -353,7 +353,7 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(
       (
         await app.fetch(
-          new Request('https://demo.23pass.com.au/api/identity/sessions/vs_demo_1', {
+          new Request('https://try23pass.com.au/api/identity/sessions/vs_demo_1', {
             headers: { Cookie: cookieA },
           }),
         )
@@ -363,7 +363,7 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(
       (
         await app.fetch(
-          new Request('https://demo.23pass.com.au/api/identity/sessions/vs_demo_1', {
+          new Request('https://try23pass.com.au/api/identity/sessions/vs_demo_1', {
             headers: { Cookie: '__Host-demo_sid=00000000000000000000000000000000.tampered' },
           }),
         )
@@ -372,11 +372,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     );
 
     const bsbCreate = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/verify-desk/requests', {
+      new Request('https://try23pass.com.au/api/verify-desk/requests', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Origin: 'https://demo.23pass.com.au',
+          Origin: 'https://try23pass.com.au',
           Cookie: cookieA,
         },
         body: JSON.stringify({
@@ -395,11 +395,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(bsbCall?.body?.webhook_url, undefined);
 
     const customPdfRes = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/doc-vault/links', {
+      new Request('https://try23pass.com.au/api/doc-vault/links', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Origin: 'https://demo.23pass.com.au',
+          Origin: 'https://try23pass.com.au',
           Cookie: cookieA,
         },
         body: JSON.stringify({
@@ -412,11 +412,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(customPdfRes.status, 400);
 
     const evilWrap = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/doc-vault/links', {
+      new Request('https://try23pass.com.au/api/doc-vault/links', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Origin: 'https://demo.23pass.com.au',
+          Origin: 'https://try23pass.com.au',
           Cookie: cookieA,
         },
         body: JSON.stringify({
@@ -429,11 +429,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(evilWrap.status, 400);
 
     const vaultCreate = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/doc-vault/links', {
+      new Request('https://try23pass.com.au/api/doc-vault/links', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Origin: 'https://demo.23pass.com.au',
+          Origin: 'https://try23pass.com.au',
           Cookie: cookieA,
         },
         body: JSON.stringify({ mode: 'file_drop', title: 'Settlement Pack' }),
@@ -441,7 +441,7 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     );
     assert.equal(vaultCreate.status, 201);
     const dlRes = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/doc-vault/links/vlnk_iso_1/uploads/ev_1/download', {
+      new Request('https://try23pass.com.au/api/doc-vault/links/vlnk_iso_1/uploads/ev_1/download', {
         headers: { Cookie: cookieA },
       }),
     );
@@ -451,7 +451,7 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(dlRes.headers.get('Content-Disposition'), 'attachment; filename="evil.html"');
 
     const csrfRes = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/demo/reset-session', {
+      new Request('https://try23pass.com.au/api/demo/reset-session', {
         method: 'POST',
         headers: { Origin: 'https://evil.example.com', 'Sec-Fetch-Site': 'cross-site' },
       }),
@@ -459,11 +459,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(csrfRes.status, 403);
 
     const hugeBody = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/actions/home-loan', {
+      new Request('https://try23pass.com.au/api/actions/home-loan', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Origin: 'https://demo.23pass.com.au',
+          Origin: 'https://try23pass.com.au',
         },
         body: JSON.stringify({ applicantName: 'A'.repeat(70 * 1024) }),
       }),
@@ -471,11 +471,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(hugeBody.status, 413);
 
     const phishRes = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/verify-desk/requests', {
+      new Request('https://try23pass.com.au/api/verify-desk/requests', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Origin: 'https://demo.23pass.com.au',
+          Origin: 'https://try23pass.com.au',
           Cookie: cookieA,
         },
         body: JSON.stringify({
@@ -489,11 +489,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     // Tight per-IP rate limit: 5 creations allowed per 10 min (1 already used above; 4 more succeed, 6th returns 429)
     for (let i = 0; i < 4; i++) {
       const okRateRes = await app.fetch(
-        new Request('https://demo.23pass.com.au/api/identity/sessions', {
+        new Request('https://try23pass.com.au/api/identity/sessions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Origin: 'https://demo.23pass.com.au',
+            Origin: 'https://try23pass.com.au',
             Cookie: cookieA,
           },
           body: JSON.stringify({ type: 'document_selfie' }),
@@ -502,11 +502,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
       assert.equal(okRateRes.status, 201);
     }
     const rateLimitedRes = await app.fetch(
-      new Request('https://demo.23pass.com.au/api/identity/sessions', {
+      new Request('https://try23pass.com.au/api/identity/sessions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Origin: 'https://demo.23pass.com.au',
+          Origin: 'https://try23pass.com.au',
           Cookie: cookieA,
         },
         body: JSON.stringify({ type: 'document_selfie' }),

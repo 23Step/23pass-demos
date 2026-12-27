@@ -1,11 +1,11 @@
-export const DEFAULT_DEMO_CLOUDFLARE_HOSTNAME = 'demo-cloudflare.23pass.com.au';
+export const DEFAULT_DEMO_CLOUDFLARE_HOSTNAME = 'cloudflare.try23pass.com.au';
 export const DEFAULT_AUTH_ORIGIN = 'https://auth.23pass.com';
 export const DEFAULT_APP_ORIGIN = 'https://app.23pass.com.au';
-export const DEFAULT_SDK_DEMO_ORIGIN = 'https://demo.23pass.com.au';
-export const DEFAULT_AUTHD_DEMO_ORIGIN = 'https://demo-authd.23pass.com.au';
-export const DEFAULT_SSO_DEMO_ORIGIN = 'https://demo-enterprise-sso.23pass.com.au';
-export const DEFAULT_LOGIN_DEMO_ORIGIN = 'https://demo-login.23pass.com.au';
-export const DEFAULT_PLAYGROUND_OIDC_ORIGIN = 'https://playground-oidc.23pass.com.au';
+export const DEFAULT_SDK_DEMO_ORIGIN = 'https://try23pass.com.au';
+export const DEFAULT_AUTHD_DEMO_ORIGIN = 'https://authd.try23pass.com.au';
+export const DEFAULT_SSO_DEMO_ORIGIN = 'https://sso.try23pass.com.au';
+export const DEFAULT_LOGIN_DEMO_ORIGIN = 'https://login.try23pass.com.au';
+export const DEFAULT_PLAYGROUND_OIDC_ORIGIN = 'https://oidc.try23pass.com.au';
 export const DEFAULT_DOCS_ORIGIN = 'https://23pass.com.au';
 
 export interface DemoCloudflareRouteRule {
@@ -19,7 +19,7 @@ export interface DemoCloudflareRouteRule {
 }
 
 /**
- * Canonical Route Guard policy for `demo-cloudflare.23pass.com.au` enforced at
+ * Canonical Route Guard policy for `cloudflare.try23pass.com.au` enforced at
  * the Cloudflare Edge by `createCloudflareWorkerHandler` (`apps/demo-cloudflare-worker`)
  * in front of this zero-SDK scale-to-zero Cloud Run origin.
  */

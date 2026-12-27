@@ -1,16 +1,16 @@
 import crypto from 'node:crypto';
 import type { ProtectedRouteRule, TrustedGeoProvider } from '@23pass/node';
 
-export const DEFAULT_DEMO_HOSTNAME = 'demo.23pass.com.au';
+export const DEFAULT_DEMO_HOSTNAME = 'try23pass.com.au';
 export const DEFAULT_AUTH_ORIGIN = 'https://auth.23pass.com';
 export const DEFAULT_IDENTITY_ORIGIN = 'https://app.23pass.com.au';
 export const DEFAULT_VERIFY_ORIGIN = 'https://www.23verify.com.au';
 export const DEFAULT_VAULT_ORIGIN = 'https://www.23vault.com.au';
-export const DEFAULT_AUTHD_DEMO_ORIGIN = 'https://demo-authd.23pass.com.au';
-export const DEFAULT_CLOUDFLARE_DEMO_ORIGIN = 'https://demo-cloudflare.23pass.com.au';
-export const DEFAULT_SSO_DEMO_ORIGIN = 'https://demo-enterprise-sso.23pass.com.au';
-export const DEFAULT_LOGIN_DEMO_ORIGIN = 'https://demo-login.23pass.com.au';
-export const DEFAULT_PLAYGROUND_OIDC_ORIGIN = 'https://playground-oidc.23pass.com.au';
+export const DEFAULT_AUTHD_DEMO_ORIGIN = 'https://authd.try23pass.com.au';
+export const DEFAULT_CLOUDFLARE_DEMO_ORIGIN = 'https://cloudflare.try23pass.com.au';
+export const DEFAULT_SSO_DEMO_ORIGIN = 'https://sso.try23pass.com.au';
+export const DEFAULT_LOGIN_DEMO_ORIGIN = 'https://login.try23pass.com.au';
+export const DEFAULT_PLAYGROUND_OIDC_ORIGIN = 'https://oidc.try23pass.com.au';
 
 export interface EmailFilterBlueprint {
   mode: 'off' | 'trusted_domains' | 'work_only';
@@ -86,7 +86,7 @@ export function computeEmailFilterPolicyDigest(
 }
 
 /**
- * Canonical Route Guard policy recommended for `demo.23pass.com.au` in app.23pass.com.au.
+ * Canonical Route Guard policy recommended for `try23pass.com.au` in app.23pass.com.au.
  * Showcases every Route Guard capability side-by-side:
  * - `foreign_only` domestic AU fast-path (`redirect` + `json_401`) for Client Matters & Trust Ledgers
  * - `all_traffic` assurance gates across `lite`, `standard`, and `strong` tiers

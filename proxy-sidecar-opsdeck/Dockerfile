@@ -1,5 +1,5 @@
 # =============================================================================
-# OpsDeck AU — 23Pass Zero-Code Proxy Sidecar Demo (demo-authd.23pass.com.au)
+# OpsDeck AU — 23Pass Zero-Code Proxy Sidecar Demo (authd.try23pass.com.au)
 # Standalone multi-stage Node.js 22 container running:
 #   1. NGINX reverse proxy (0.0.0.0:8080, non-root USER node, auth_request)
 #   2. Published @23pass/authd sidecar (127.0.0.1:2323, isolated in /sidecar)
