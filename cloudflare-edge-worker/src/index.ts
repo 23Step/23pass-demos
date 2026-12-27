@@ -97,11 +97,9 @@ function sanitizeHeaderValue(raw: unknown, maxLen = 96): string {
 }
 
 function resolveCanonicalHostname(raw: string | undefined): string {
-  const cleaned = (raw ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, '')
-    .replace(/\/.*$/, '');
+  const stripped = (raw ?? '').trim().toLowerCase().replace(/^https?:\/\//, '');
+  const slashIdx = stripped.indexOf('/');
+  const cleaned = slashIdx >= 0 ? stripped.slice(0, slashIdx) : stripped;
   if (cleaned && /^[a-z0-9.-]+(?::\d{1,5})?$/.test(cleaned)) {
     return cleaned;
   }
