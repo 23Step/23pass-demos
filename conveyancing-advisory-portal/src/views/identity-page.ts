@@ -291,6 +291,27 @@ export function renderIdentityPage(
             </div>
           </div>
 
+          <div class="scb-field" style="margin-top:4px;">
+            <label>Optional Metadata Scopes (<code>required_scopes</code>)</label>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-subtle, #faf9f6);">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:13px;margin:0;cursor:pointer;">
+                <input type="checkbox" id="id-scope-doc-meta" value="identity:document_metadata" />
+                <span><code>identity:document_metadata</code> (doc type, country, nationality, expiry)</span>
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:13px;margin:0;cursor:pointer;">
+                <input type="checkbox" id="id-scope-id-country" value="identity:country" />
+                <span><code>identity:country</code> (ID issuing country)</span>
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:13px;margin:0;cursor:pointer;">
+                <input type="checkbox" id="id-scope-loc-country" value="location:country" />
+                <span><code>location:country</code> (IP country &amp; VPN signal)</span>
+              </label>
+            </div>
+            <span class="scb-submeta" style="margin-top:4px;display:block;">
+              Unchecked by default for strict zero-metadata Yes/No proofs. Checked scopes are shown transparently on the 23Pass user consent screen and returned in the report &amp; signed JWT.
+            </span>
+          </div>
+
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <button type="submit" id="scb-id-submit" class="scb-btn scb-btn-primary">
               Create Live 23Pass Identity Session
@@ -411,6 +432,9 @@ export function renderIdentityPageScript(
       var minAgeEl = document.getElementById('id-min-age');
       var refEl = document.getElementById('id-ref');
       var expEl = document.getElementById('id-exp');
+      var scopeDocMetaEl = document.getElementById('id-scope-doc-meta');
+      var scopeIdCountryEl = document.getElementById('id-scope-id-country');
+      var scopeLocCountryEl = document.getElementById('id-scope-loc-country');
 
       function esc(val) {
         return String(val == null ? '' : val)
@@ -457,6 +481,11 @@ export function renderIdentityPageScript(
               ? ['AU', 'NZ', 'GB', 'US', 'CA']
               : ['AU'];
 
+        var requiredScopes = [];
+        if (scopeDocMetaEl && scopeDocMetaEl.checked) requiredScopes.push('identity:document_metadata');
+        if (scopeIdCountryEl && scopeIdCountryEl.checked) requiredScopes.push('identity:country');
+        if (scopeLocCountryEl && scopeLocCountryEl.checked) requiredScopes.push('location:country');
+
         var payload = {
           type: type,
           verificationMode: mode,
@@ -466,6 +495,7 @@ export function renderIdentityPageScript(
           expiresInMinutes: expiresInMinutes
         };
         if (minAgeRaw) payload.minAge = Number(minAgeRaw);
+        if (requiredScopes.length > 0) payload.requiredScopes = requiredScopes;
         return payload;
       }
 
@@ -477,6 +507,9 @@ export function renderIdentityPageScript(
         };
         if (req.clientReferenceId) up.client_reference_id = req.clientReferenceId;
         if (req.minAge) up.min_age = req.minAge;
+        if (Array.isArray(req.requiredScopes) && req.requiredScopes.length > 0) {
+          up.required_scopes = req.requiredScopes;
+        }
         if (req.verificationMode === 'biometric_only') {
           up.required_strength = 'standard';
           up.allow_biometric = true;
@@ -635,7 +668,7 @@ export function renderIdentityPageScript(
         });
       }
 
-      [typeEl, modeEl, countriesEl, emailLockEl, minAgeEl, refEl, expEl].forEach(function (el) {
+      [typeEl, modeEl, countriesEl, emailLockEl, minAgeEl, refEl, expEl, scopeDocMetaEl, scopeIdCountryEl, scopeLocCountryEl].forEach(function (el) {
         if (!el) return;
         el.addEventListener('change', function () {
           if (el === modeEl) {

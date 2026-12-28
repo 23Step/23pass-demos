@@ -346,9 +346,42 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(idCreate.status, 201);
     const idCall = upstreamCalls.find((c) => c.url.endsWith('/api/v1/identity/sessions'));
     assert.equal(idCall?.body?.expires_in_minutes, 30);
+    assert.equal(idCall?.body?.required_scopes, undefined);
     const setCookie = idCreate.headers.get('Set-Cookie') ?? '';
     assert.ok(setCookie.includes('__Host-demo_sid='));
     const cookieA = setCookie.split(';')[0]!;
+
+    // Optional allowlisted metadata scopes are forwarded while PII display scopes are stripped
+    const scopedIdCreate = await app.fetch(
+      new Request('https://try23pass.com.au/api/identity/sessions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://try23pass.com.au',
+          'Sec-Fetch-Site': 'same-origin',
+          Cookie: cookieA,
+        },
+        body: JSON.stringify({
+          type: 'document_selfie',
+          verificationMode: 'biometric_only',
+          allowedCountries: ['*'],
+          requiredScopes: [
+            'identity:document_metadata',
+            'location:country',
+            'identity:name_display',
+          ],
+          clientReferenceId: 'HCA-FIRB-META',
+        }),
+      }),
+    );
+    assert.equal(scopedIdCreate.status, 201);
+    const scopedIdCall = upstreamCalls
+      .filter((c) => c.url.endsWith('/api/v1/identity/sessions'))
+      .at(-1);
+    assert.deepEqual(scopedIdCall?.body?.required_scopes, [
+      'identity:document_metadata',
+      'location:country',
+    ]);
 
     assert.equal(
       (
@@ -486,8 +519,8 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     );
     assert.equal(phishRes.status, 400);
 
-    // Tight per-IP rate limit: 5 creations allowed per 10 min (1 already used above; 4 more succeed, 6th returns 429)
-    for (let i = 0; i < 4; i++) {
+    // Tight per-IP rate limit: 5 creations allowed per 10 min (2 already used above; 3 more succeed, 6th returns 429)
+    for (let i = 0; i < 3; i++) {
       const okRateRes = await app.fetch(
         new Request('https://try23pass.com.au/api/identity/sessions', {
           method: 'POST',

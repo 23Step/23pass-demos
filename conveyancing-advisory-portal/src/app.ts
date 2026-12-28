@@ -1761,6 +1761,22 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
       Number.isFinite(rawMinAge) && rawMinAge >= 1 && rawMinAge <= 120
         ? Math.trunc(rawMinAge)
         : undefined;
+    const ALLOWED_DEMO_METADATA_SCOPES = new Set([
+      'identity:document_metadata',
+      'identity:country',
+      'location:country',
+    ]);
+    const rawRequestedScopes = body.requiredScopes ?? body.required_scopes;
+    const requestedScopes: string[] = Array.isArray(rawRequestedScopes)
+      ? Array.from(
+          new Set(
+            rawRequestedScopes
+              .filter((x): x is string => typeof x === 'string')
+              .map((x) => x.trim())
+              .filter((x) => ALLOWED_DEMO_METADATA_SCOPES.has(x)),
+          ),
+        )
+      : [];
     const expiresInMinutes = clampInt(
       readNumAny(body, ['expiresInMinutes', 'expires_in_minutes']),
       5,
@@ -1783,6 +1799,7 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
     };
     if (clientReferenceId) upstreamPayload.client_reference_id = clientReferenceId;
     if (minAge !== undefined) upstreamPayload.min_age = minAge;
+    if (requestedScopes.length > 0) upstreamPayload.required_scopes = requestedScopes;
 
     if (rawMode === 'biometric_only') {
       upstreamPayload.required_strength = 'standard';
