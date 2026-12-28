@@ -120,6 +120,94 @@ const VALID_IDENTITY_MODES = new Set([
   'lite',
   'strong',
 ]);
+const VALID_IDENTITY_DOC_TYPES = new Set([
+  'au_driver_licence',
+  'au_passport',
+  'au_photo_card',
+  'au_immicard',
+  'global_passport',
+]);
+const VALID_STATIC_IDENTITY_SCOPES = new Set([
+  // Standard (Non-PII Yes/No proofs)
+  'au_human',
+  'verified_human',
+  'au_medicare',
+  'age:16+',
+  'age:18+',
+  'age:21+',
+  'au_state:NSW',
+  'au_state:VIC',
+  'au_state:QLD',
+  'au_state:WA',
+  'au_state:SA',
+  'au_state:TAS',
+  'au_state:ACT',
+  'au_state:NT',
+  'au_state:COMMONWEALTH',
+  'bank:apra_adi',
+  'bank:name_matched',
+  // Opt-in Non-PII Verification Metadata
+  'identity:document_metadata',
+  'identity:country',
+  'location:country',
+  // KYB Verified (Blind match + Name display)
+  'identity:name_match',
+  'identity:birth_ym_match',
+  'bank:match',
+  'email:match',
+  'identity:name_display',
+  // Regulated Enterprise (DOB/Address/Bank display + DVS)
+  'identity:dob_match',
+  'identity:dob_display',
+  'identity:birth_ym_display',
+  'identity:address_display',
+  'identity:au_document_dvs',
+  'identity:passport_dvs',
+  'identity:au_medicare_dvs',
+  'bank:details_display',
+]);
+
+function isValidDemoIdentityScope(scope: string): boolean {
+  if (VALID_STATIC_IDENTITY_SCOPES.has(scope)) return true;
+  const ageMatch = /^(?:age|age_declared):(\d{1,3})\+$/.exec(scope);
+  if (ageMatch) {
+    const n = Number.parseInt(ageMatch[1]!, 10);
+    return n >= 1 && n <= 120;
+  }
+  return /^country:[A-Z]{2}$/.test(scope);
+}
+
+function parseIsoCountryList(raw: unknown, fallback: string[]): string[] {
+  const tokens = Array.isArray(raw)
+    ? raw.filter((x): x is string => typeof x === 'string')
+    : typeof raw === 'string'
+      ? raw.split(/[\s,]+/)
+      : [];
+  const cleaned = tokens
+    .map((x) => x.trim().toUpperCase())
+    .filter((x) => x === '*' || /^[A-Z]{2}$/.test(x));
+  if (cleaned.length === 0) return fallback;
+  return cleaned.includes('*') ? ['*'] : Array.from(new Set(cleaned)).slice(0, 20);
+}
+
+function readOptionalBool(body: Record<string, unknown>, keys: string[]): boolean | undefined {
+  for (const key of keys) {
+    const val = body[key];
+    if (typeof val === 'boolean') return val;
+    if (val === 'true' || val === '1') return true;
+    if (val === 'false' || val === '0') return false;
+  }
+  return undefined;
+}
+
+const VALID_DOMAIN_PATTERN_REGEX = /^(?:\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+const SIMPLE_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PAIRWISE_SUB_REGEX = /^p23id_[a-f0-9]{16,64}$/i;
+const BIRTH_YM_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+const DOB_REGEX = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const AU_BSB_REGEX = /^\d{3}-?\d{3}$/;
+const AU_ACCT_REGEX = /^\d{4,12}$/;
+const AU_MOBILE_REGEX = /^[+\d][\d\s-]{7,19}$/;
 const VALID_IDENTITY_STATUSES = new Set([
   'requires_input',
   'processing',
@@ -1728,19 +1816,33 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
       );
     }
 
-    const rawCountries = body.allowedCountries ?? body.allowed_countries;
-    let allowedCountries: string[] = ['AU'];
-    if (Array.isArray(rawCountries)) {
-      const cleaned = rawCountries
-        .filter((x): x is string => typeof x === 'string')
-        .map((x) => x.trim().toUpperCase())
-        .filter((x) => x === '*' || /^[A-Z]{2}$/.test(x));
-      if (cleaned.length > 0) {
-        allowedCountries = cleaned.includes('*') ? ['*'] : Array.from(new Set(cleaned)).slice(0, 20);
-      }
-    }
+    const allowedCountries = parseIsoCountryList(
+      body.allowedCountries ?? body.allowed_countries,
+      ['AU'],
+    );
+    const allowedPhysicalCountries = parseIsoCountryList(
+      body.allowedPhysicalCountries ?? body.allowed_physical_countries,
+      ['*'],
+    );
 
     const emailLock = readStrAny(body, ['emailLock', 'email_lock'], 40).toLowerCase() || 'off';
+    const rawCustomDomains = body.emailDomains ?? body.email_domains;
+    const customEmailDomains = (
+      Array.isArray(rawCustomDomains)
+        ? rawCustomDomains.filter((x): x is string => typeof x === 'string')
+        : typeof rawCustomDomains === 'string'
+          ? rawCustomDomains.split(/[\s,]+/)
+          : []
+    )
+      .map((d) => d.trim().toLowerCase())
+      .filter((d) => VALID_DOMAIN_PATTERN_REGEX.test(d))
+      .slice(0, 10);
+    const rawEmailMaxAge = readNumAny(body, ['emailMaxAgeDays', 'email_max_age_days']);
+    const emailMaxAgeDays =
+      Number.isFinite(rawEmailMaxAge) && rawEmailMaxAge >= 1 && rawEmailMaxAge <= 3650
+        ? Math.trunc(rawEmailMaxAge)
+        : null;
+
     const clientReferenceId = readStrAny(
       body,
       ['clientReferenceId', 'client_reference_id'],
@@ -1761,22 +1863,146 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
       Number.isFinite(rawMinAge) && rawMinAge >= 1 && rawMinAge <= 120
         ? Math.trunc(rawMinAge)
         : undefined;
-    const ALLOWED_DEMO_METADATA_SCOPES = new Set([
-      'identity:document_metadata',
-      'identity:country',
-      'location:country',
+
+    const requireHardwareKey = readOptionalBool(body, [
+      'requireHardwareKey',
+      'require_hardware_key',
     ]);
-    const rawRequestedScopes = body.requiredScopes ?? body.required_scopes;
-    const requestedScopes: string[] = Array.isArray(rawRequestedScopes)
+    const requireMedicare = readOptionalBool(body, ['requireMedicare', 'require_medicare']);
+    const allowReturningPasskey = readOptionalBool(body, [
+      'allowReturningPasskey',
+      'allow_returning_passkey',
+    ]);
+    const rawMaxIdAge = readNumAny(body, ['maxIdAgeDays', 'max_id_age_days']);
+    const maxIdAgeDays =
+      Number.isFinite(rawMaxIdAge) && rawMaxIdAge >= 1 && rawMaxIdAge <= 3650
+        ? Math.trunc(rawMaxIdAge)
+        : undefined;
+
+    const rawDocTypes = body.allowedDocumentTypes ?? body.allowed_document_types;
+    const allowedDocumentTypes: string[] = Array.isArray(rawDocTypes)
       ? Array.from(
           new Set(
-            rawRequestedScopes
+            rawDocTypes
               .filter((x): x is string => typeof x === 'string')
               .map((x) => x.trim())
-              .filter((x) => ALLOWED_DEMO_METADATA_SCOPES.has(x)),
+              .filter((x) => VALID_IDENTITY_DOC_TYPES.has(x)),
           ),
-        )
+        ).slice(0, 5)
       : [];
+
+    const rawRequestedScopes = body.requiredScopes ?? body.required_scopes;
+    const requestedScopes: string[] = [];
+    if (Array.isArray(rawRequestedScopes)) {
+      for (const rawScope of rawRequestedScopes) {
+        if (typeof rawScope !== 'string') continue;
+        const clean = rawScope.trim();
+        if (!clean) continue;
+        if (!isValidDemoIdentityScope(clean)) {
+          return c.json(
+            {
+              ok: false,
+              code: 'invalid_scope',
+              error: `Unsupported 23Pass identity scope: "${clean}".`,
+            },
+            400,
+          );
+        }
+        if (!requestedScopes.includes(clean)) {
+          requestedScopes.push(clean);
+        }
+      }
+      if (requestedScopes.length > 12) {
+        return c.json(
+          {
+            ok: false,
+            code: 'too_many_scopes',
+            error: 'At most 12 required_scopes can be requested per session.',
+          },
+          400,
+        );
+      }
+    }
+
+    const expectedFullName = readStrAny(body, ['expectedFullName', 'expected_full_name'], 140);
+    if (expectedFullName) {
+      if (expectedFullName.length < 2 || containsDisallowedUrlText(expectedFullName)) {
+        return c.json(
+          { ok: false, error: 'expected_full_name must be a valid name without URLs.' },
+          400,
+        );
+      }
+    }
+    const expectedBirthYm = readStrAny(body, ['expectedBirthYm', 'expected_birth_ym'], 10);
+    if (expectedBirthYm && !BIRTH_YM_REGEX.test(expectedBirthYm)) {
+      return c.json({ ok: false, error: 'expected_birth_ym must use YYYY-MM format.' }, 400);
+    }
+    const expectedDob = readStrAny(body, ['expectedDob', 'expected_dob'], 16);
+    if (expectedDob && !DOB_REGEX.test(expectedDob)) {
+      return c.json({ ok: false, error: 'expected_dob must use YYYY-MM-DD format.' }, 400);
+    }
+    const expectedMobile = readStrAny(body, ['expectedMobile', 'expected_mobile'], 32);
+    if (expectedMobile && !AU_MOBILE_REGEX.test(expectedMobile)) {
+      return c.json(
+        { ok: false, error: 'expected_mobile must be a valid Australian mobile number.' },
+        400,
+      );
+    }
+    const expectedBsb = readStrAny(body, ['expectedBsb', 'expected_bsb'], 16);
+    const expectedAccountNumber = readStrAny(
+      body,
+      ['expectedAccountNumber', 'expected_account_number'],
+      24,
+    );
+    if (expectedBsb || expectedAccountNumber) {
+      if (!expectedBsb || !expectedAccountNumber) {
+        return c.json(
+          { ok: false, error: 'Provide both expected_bsb and expected_account_number for bank:match.' },
+          400,
+        );
+      }
+      if (!AU_BSB_REGEX.test(expectedBsb)) {
+        return c.json({ ok: false, error: 'expected_bsb must be a 6-digit BSB (e.g. 062-000).' }, 400);
+      }
+      if (!AU_ACCT_REGEX.test(expectedAccountNumber)) {
+        return c.json(
+          { ok: false, error: 'expected_account_number must be 4–12 digits.' },
+          400,
+        );
+      }
+    }
+    const expectedEmail = readStrAny(body, ['expectedEmail', 'expected_email'], 254);
+    if (expectedEmail && !SIMPLE_EMAIL_REGEX.test(expectedEmail)) {
+      return c.json({ ok: false, error: 'expected_email must be a valid email address.' }, 400);
+    }
+    const expectedPairwiseSub = readStrAny(
+      body,
+      ['expectedPairwiseSub', 'expected_pairwise_sub'],
+      80,
+    );
+    if (expectedPairwiseSub && !PAIRWISE_SUB_REGEX.test(expectedPairwiseSub)) {
+      return c.json(
+        { ok: false, error: 'expected_pairwise_sub must be a valid p23id_... identifier.' },
+        400,
+      );
+    }
+
+    const rawDisclosedTtl = readNumAny(body, [
+      'disclosedClaimsTtlMinutes',
+      'disclosed_claims_ttl_minutes',
+    ]);
+    const disclosedClaimsTtlMinutes =
+      Number.isFinite(rawDisclosedTtl) && rawDisclosedTtl >= 5 && rawDisclosedTtl <= 120
+        ? Math.trunc(rawDisclosedTtl)
+        : undefined;
+    const dvsConsentPurpose = readStrAny(body, ['dvsConsentPurpose', 'dvs_consent_purpose'], 200);
+    if (dvsConsentPurpose && containsDisallowedUrlText(dvsConsentPurpose)) {
+      return c.json(
+        { ok: false, error: 'URLs are not permitted in dvs_consent.purpose.' },
+        400,
+      );
+    }
+
     const expiresInMinutes = clampInt(
       readNumAny(body, ['expiresInMinutes', 'expires_in_minutes']),
       5,
@@ -1800,6 +2026,25 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
     if (clientReferenceId) upstreamPayload.client_reference_id = clientReferenceId;
     if (minAge !== undefined) upstreamPayload.min_age = minAge;
     if (requestedScopes.length > 0) upstreamPayload.required_scopes = requestedScopes;
+    if (requireHardwareKey) upstreamPayload.require_hardware_key = true;
+    if (requireMedicare) upstreamPayload.require_medicare = true;
+    if (maxIdAgeDays !== undefined) upstreamPayload.max_id_age_days = maxIdAgeDays;
+    if (disclosedClaimsTtlMinutes !== undefined) {
+      upstreamPayload.disclosed_claims_ttl_minutes = disclosedClaimsTtlMinutes;
+    }
+    if (dvsConsentPurpose && dvsConsentPurpose.length >= 3) {
+      upstreamPayload.dvs_consent = { purpose: dvsConsentPurpose };
+    }
+    if (expectedFullName) upstreamPayload.expected_full_name = expectedFullName;
+    if (expectedBirthYm) upstreamPayload.expected_birth_ym = expectedBirthYm;
+    if (expectedDob) upstreamPayload.expected_dob = expectedDob;
+    if (expectedMobile) upstreamPayload.expected_mobile = expectedMobile;
+    if (expectedBsb && expectedAccountNumber) {
+      upstreamPayload.expected_bsb = expectedBsb;
+      upstreamPayload.expected_account_number = expectedAccountNumber;
+    }
+    if (expectedEmail) upstreamPayload.expected_email = expectedEmail;
+    if (expectedPairwiseSub) upstreamPayload.expected_pairwise_sub = expectedPairwiseSub;
 
     if (rawMode === 'biometric_only') {
       upstreamPayload.required_strength = 'standard';
@@ -1828,19 +2073,41 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
       upstreamPayload.allowed_countries = allowedCountries;
     }
 
+    if (!allowedPhysicalCountries.includes('*')) {
+      upstreamPayload.allowed_physical_countries = allowedPhysicalCountries;
+    }
+
+    const sessionOptionsPayload: Record<string, unknown> = {};
+    if (allowReturningPasskey === false) {
+      sessionOptionsPayload.allow_returning_passkey = false;
+    }
+    if (allowedDocumentTypes.length > 0) {
+      sessionOptionsPayload.allowed_document_types = allowedDocumentTypes;
+    }
+    if (Object.keys(sessionOptionsPayload).length > 0) {
+      upstreamPayload.options = sessionOptionsPayload;
+    }
+
     if (emailLock === 'trusted_23pass') {
       upstreamPayload.email_filter = {
         mode: 'trusted_domains',
         allowed_domains: ['23pass.com.au', '*.23pass.com.au'],
         allowed_emails: [],
-        max_age_days: 30,
+        max_age_days: emailMaxAgeDays ?? 30,
       };
     } else if (emailLock === 'work_only') {
       upstreamPayload.email_filter = {
         mode: 'work_only',
         allowed_domains: [],
         allowed_emails: [],
-        max_age_days: null,
+        max_age_days: emailMaxAgeDays,
+      };
+    } else if (emailLock === 'custom_domains' && customEmailDomains.length > 0) {
+      upstreamPayload.email_filter = {
+        mode: 'trusted_domains',
+        allowed_domains: customEmailDomains,
+        allowed_emails: [],
+        max_age_days: emailMaxAgeDays,
       };
     }
 
