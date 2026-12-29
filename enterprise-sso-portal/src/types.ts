@@ -26,7 +26,7 @@ export interface WorkspaceApprovalRecord {
   approvedAtIso: string;
   sub: string;
   personaEmail: string | null;
-  strength: KycStrength;
+  strength: KycStrength | 'none';
   hardwareKeyVerified: boolean;
   acr: string;
 }

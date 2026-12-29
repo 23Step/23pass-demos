@@ -2048,13 +2048,11 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
 
     if (rawMode === 'biometric_only') {
       upstreamPayload.required_strength = 'standard';
-      upstreamPayload.allow_id_only_hardened = true;
       upstreamPayload.allow_biometric = true;
       upstreamPayload.biometric_only = true;
       upstreamPayload.allowed_countries = allowedCountries;
     } else if (rawMode === 'biometric_standard') {
       upstreamPayload.required_strength = 'standard';
-      upstreamPayload.allow_id_only_hardened = true;
       upstreamPayload.allow_biometric = true;
       upstreamPayload.biometric_only = false;
       upstreamPayload.allowed_countries = allowedCountries;
@@ -2068,7 +2066,6 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
         allowedCountries.includes('*') || allowedCountries.some((code) => code !== 'AU');
       upstreamPayload.required_strength = rawMode as KycStrength;
       upstreamPayload.allow_biometric = includesNonAu;
-      upstreamPayload.allow_id_only_hardened = includesNonAu;
       upstreamPayload.biometric_only = false;
       upstreamPayload.allowed_countries = allowedCountries;
     }
