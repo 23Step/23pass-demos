@@ -336,30 +336,87 @@ export function renderIdentityPage(
       </div>
     </div>
 
-    <div class="scb-grid scb-grid-2" style="margin-bottom:22px;align-items:start;" id="identity-builder">
-      <section class="scb-card">
-        <div class="scb-card-head">
+    <form id="scb-identity-form" class="scb-ps-stack">
+      <!-- 1. Top Hero: Privacy & Disclosure Spectrum Dial -->
+      <section class="scb-card" id="identity-builder">
+        <div class="scb-card-head" style="margin-bottom:4px;">
           <div>
-            <h2>1. Configure &amp; Create a Live 23Pass Identity Session</h2>
-            <p style="margin-bottom:0;">Pick a preset or customize scopes, assurance, countries, geofencing, freshness, document filters, and blind matching.</p>
+            <h2>1. Data Minimization &amp; Disclosure Spectrum</h2>
+            <p style="margin-bottom:0;">Choose a privacy posture or compliance recipe — 23Pass enforces strict scope-gating so unselected fields never enter the verification report or signed JWT.</p>
           </div>
-          <span class="scb-badge scb-badge-orange">Hosted Session API</span>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span id="scb-id-privacy-pill" class="scb-badge scb-badge-green">0 Disclosed Scopes · Minimal Yes/No Only</span>
+            <span class="scb-badge scb-badge-orange">Hosted Session API</span>
+          </div>
         </div>
 
-        <div class="scb-preset-row" role="group" aria-label="23Pass Identity scenario presets">
-          ${DEMO_IDENTITY_PRESETS.map(
-            (p) => `
-            <button
-              type="button"
-              class="scb-preset-btn scb-preset-${p.tone}"
-              data-id-preset="${escapeHtml(p.id)}"
-            >${escapeHtml(p.label)}</button>`,
-          ).join('')}
+        <div class="scb-ps-spectrum-grid" role="group" aria-label="Privacy disclosure spectrum levels">
+          <button type="button" class="scb-ps-stop is-active" data-ps-level="0" data-id-preset="standard-au-kyc">
+            <div class="scb-ps-stop-head">
+              <span class="scb-ps-stop-title">L0 · Zero Metadata</span>
+              <span class="scb-ps-stop-dot" aria-hidden="true"></span>
+            </div>
+            <span class="scb-ps-stop-sub">Strict Yes/No proof only — omits doc type, expiry, country &amp; IP.</span>
+          </button>
+          <button type="button" class="scb-ps-stop" data-ps-level="1" data-id-preset="biometric-country-scoped">
+            <div class="scb-ps-stop-head">
+              <span class="scb-ps-stop-title">L1 · Country Signal</span>
+              <span class="scb-ps-stop-dot" aria-hidden="true"></span>
+            </div>
+            <span class="scb-ps-stop-sub">ISO-2 issuing country only (<code>identity:country</code>) · zero expiry or IP.</span>
+          </button>
+          <button type="button" class="scb-ps-stop" data-ps-level="2" data-id-preset="voi-scoped-metadata">
+            <div class="scb-ps-stop-head">
+              <span class="scb-ps-stop-title">L2 · Scoped Metadata</span>
+              <span class="scb-ps-stop-dot" aria-hidden="true"></span>
+            </div>
+            <span class="scb-ps-stop-sub">Opt-in doc metadata + network IP country shown on consent screen.</span>
+          </button>
+          <button type="button" class="scb-ps-stop" data-ps-level="3" data-id-preset="strong-bank-and-id">
+            <div class="scb-ps-stop-head">
+              <span class="scb-ps-stop-title">L3 · High-Assurance / KYB</span>
+              <span class="scb-ps-stop-dot" aria-hidden="true"></span>
+            </div>
+            <span class="scb-ps-stop-sub">Strong 3FA/4FA bank match, FIDO2 key, blind matching &amp; DVS scopes.</span>
+          </button>
         </div>
 
-        <p id="scb-id-preset-note" class="scb-submeta" style="margin-bottom:14px;">${escapeHtml(defaultPreset.summary)}</p>
+        <div class="scb-ps-meter" aria-hidden="true">
+          <div id="scb-ps-meter-fill" class="scb-ps-meter-fill"></div>
+        </div>
 
-        <form id="scb-identity-form" class="scb-form">
+        <div class="scb-ps-presets-bar">
+          <div class="scb-ps-presets-head">
+            <span class="scb-ps-presets-label">All 9 Audited Compliance Recipes</span>
+            <span id="scb-id-active-preset-badge" class="scb-submeta">Active: <strong>${escapeHtml(defaultPreset.label)}</strong></span>
+          </div>
+          <div class="scb-preset-row" role="group" aria-label="23Pass Identity scenario presets" style="margin-bottom:0;">
+            ${DEMO_IDENTITY_PRESETS.map(
+              (p, idx) => `
+              <button
+                type="button"
+                class="scb-preset-btn scb-preset-${p.tone}${idx === 0 ? ' is-active' : ''}"
+                data-id-preset="${escapeHtml(p.id)}"
+              >${escapeHtml(p.label)}</button>`,
+            ).join('')}
+          </div>
+          <p id="scb-id-preset-note" class="scb-submeta" style="margin:0;">${escapeHtml(defaultPreset.summary)}</p>
+        </div>
+      </section>
+
+      <!-- 2. Two-Axis Matrix: Verified Privately vs. Disclosed in JWT -->
+      <div class="scb-ps-matrix">
+        <!-- Left Axis: Verified Privately Inside 23Pass -->
+        <section class="scb-card scb-ps-axis scb-ps-axis-private">
+          <div class="scb-card-head" style="margin-bottom:0;">
+            <div>
+              <h2>Verified Privately Inside 23Pass</h2>
+              <p style="margin-bottom:0;">Enforced during verification in ephemeral Sydney RAM — never leaks raw ID images, DOB, or unrequested attributes.</p>
+            </div>
+            <span class="scb-badge scb-badge-green">Zero Leak · Internal</span>
+          </div>
+
+          <div class="scb-ps-group-label">Verification Lane &amp; Jurisdiction</div>
           <div class="scb-field-row">
             <div class="scb-field">
               <label for="id-type">Session Template (<code>type</code>)</label>
@@ -409,20 +466,7 @@ export function renderIdentityPage(
 
           <div class="scb-field-row">
             <div class="scb-field">
-              <label for="id-email-lock">Email Filter (<code>email_filter</code>)</label>
-              <select id="id-email-lock" name="emailLock">
-                <option value="off" selected>Off (Any client)</option>
-                <option value="trusted_23pass">Locked to 23pass.com.au &amp; *.23pass.com.au</option>
-                <option value="work_only">Work / Corporate Emails Only (Block Freemail)</option>
-                <option value="custom_domains">Custom Trusted Domains…</option>
-              </select>
-              <div id="id-email-custom-wrap" style="display:none;margin-top:4px;gap:6px;flex-direction:column;">
-                <input id="id-email-domains" type="text" placeholder="e.g. acme.com.au, *.lawfirm.com.au" maxlength="200" aria-label="Custom trusted email domains" />
-                <input id="id-email-max-age" type="number" min="1" max="3650" placeholder="Email freshness max_age_days (optional, e.g. 30)" aria-label="Email verification max age in days" />
-              </div>
-            </div>
-            <div class="scb-field">
-              <label for="id-min-age">Minimum Age Proof</label>
+              <label for="id-min-age">Minimum Age Proof (Zero-DOB)</label>
               <select id="id-min-age" name="minAge">
                 <option value="" selected>None</option>
                 <option value="16">16+ (age:16+ · ID-verified)</option>
@@ -433,9 +477,6 @@ export function renderIdentityPage(
                 <option value="declared:18">18+ Lite Self-Declared (age_declared:18+)</option>
               </select>
             </div>
-          </div>
-
-          <div class="scb-field-row">
             <div class="scb-field">
               <label for="id-max-age-days">KYC Freshness (<code>max_id_age_days</code>)</label>
               <select id="id-max-age-days" name="maxIdAgeDays">
@@ -446,111 +487,65 @@ export function renderIdentityPage(
                 <option value="365">Within 365 days</option>
               </select>
             </div>
-            <div class="scb-field">
-              <label for="id-ref">Matter / Client Reference ID</label>
-              <input id="id-ref" name="clientReferenceId" value="${escapeHtml(defaultPreset.clientReferenceId)}" maxlength="100" required />
-            </div>
-            <div class="scb-field">
-              <label for="id-exp">Expiry Window</label>
-              <select id="id-exp" name="expiresInMinutes">
-                <option value="10">10 minutes</option>
-                <option value="15">15 minutes</option>
-                <option value="30" selected>30 minutes</option>
-              </select>
+          </div>
+
+          <div class="scb-field">
+            <label for="id-email-lock">Email Filter (<code>email_filter</code>)</label>
+            <select id="id-email-lock" name="emailLock">
+              <option value="off" selected>Off (Any client)</option>
+              <option value="trusted_23pass">Locked to 23pass.com.au &amp; *.23pass.com.au</option>
+              <option value="work_only">Work / Corporate Emails Only (Block Freemail)</option>
+              <option value="custom_domains">Custom Trusted Domains…</option>
+            </select>
+            <div id="id-email-custom-wrap" style="display:none;margin-top:4px;gap:6px;flex-direction:column;">
+              <input id="id-email-domains" type="text" placeholder="e.g. acme.com.au, *.lawfirm.com.au" maxlength="200" aria-label="Custom trusted email domains" />
+              <input id="id-email-max-age" type="number" min="1" max="3650" placeholder="Email freshness max_age_days (optional, e.g. 30)" aria-label="Email verification max age in days" />
             </div>
           </div>
 
-          <!-- Scoping Section: Strictly Scope-Gated Metadata & Proof Scopes -->
-          <div style="border:1px solid var(--teal-border);border-radius:10px;padding:12px;background:var(--teal-soft);display:flex;flex-direction:column;gap:8px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:12.5px;color:var(--teal);">Opt-In Verification Metadata Scopes (<code>required_scopes</code>)</strong>
-              <span class="scb-badge scb-badge-teal">Standard Tier · Shown on Consent Screen</span>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:6px;">
-              <label style="display:inline-flex;align-items:center;gap:7px;font-weight:500;font-size:12.5px;margin:0;cursor:pointer;">
-                <input type="checkbox" data-scope-check="identity:document_metadata" />
-                <span><code>identity:document_metadata</code> — Doc type, issuing country, nationality, expiry date, liveness &amp; timestamps</span>
-              </label>
-              <label style="display:inline-flex;align-items:center;gap:7px;font-weight:500;font-size:12.5px;margin:0;cursor:pointer;">
-                <input type="checkbox" data-scope-check="identity:country" />
-                <span><code>identity:country</code> — Verified photo ID issuing country ISO-2 only (no expiry or doc type)</span>
-              </label>
-              <label style="display:inline-flex;align-items:center;gap:7px;font-weight:500;font-size:12.5px;margin:0;cursor:pointer;">
-                <input type="checkbox" data-scope-check="location:country" />
-                <span><code>location:country</code> — Current physical network IP country &amp; Australian VPN signal</span>
-              </label>
-            </div>
-            <span class="scb-submeta" style="color:#0f514e;">
-              Leave all unchecked for strict zero-metadata Yes/No proofs. Checked scopes appear explicitly on the user’s 23Pass confirmation screen and unlock matching fields in the JSON report &amp; <code>signed_evidence_jwt</code>.
-            </span>
-          </div>
-
-          <!-- Standard Proof Scopes & Assurance Toggles -->
-          <div style="border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--surface-muted);display:flex;flex-direction:column;gap:10px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:12.5px;color:var(--ink);">Proof Scopes, Assurance &amp; Add-Ons</strong>
-              <span class="scb-badge scb-badge-green">Non-PII Yes/No</span>
-            </div>
-
-            <div style="display:flex;gap:14px;flex-wrap:wrap;">
-              <label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:12.5px;margin:0;cursor:pointer;">
+          <div class="scb-ps-group-label">Private Assurance Enforcement</div>
+          <div class="scb-ps-toggle-list">
+            <label class="scb-ps-toggle scb-ps-toggle-private">
+              <span class="scb-ps-toggle-body">
+                <span class="scb-ps-toggle-title">
+                  <code>require_hardware_key</code>
+                  <span class="scb-badge scb-badge-red">FIDO2 · 4FA</span>
+                </span>
+                <span class="scb-ps-toggle-desc">Enforce USB/NFC hardware security key presence (AAL3)</span>
+              </span>
+              <span class="scb-ps-switch">
                 <input type="checkbox" id="id-require-hwk" />
-                <span><code>require_hardware_key</code> (FIDO2 USB/NFC · 4FA)</span>
-              </label>
-              <label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:12.5px;margin:0;cursor:pointer;">
+                <span class="scb-ps-switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <label class="scb-ps-toggle scb-ps-toggle-private">
+              <span class="scb-ps-toggle-body">
+                <span class="scb-ps-toggle-title">
+                  <code>require_medicare</code>
+                  <span class="scb-badge scb-badge-green">AU Medicare</span>
+                </span>
+                <span class="scb-ps-toggle-desc">Require supplementary AU Medicare card without disclosing card number</span>
+              </span>
+              <span class="scb-ps-switch">
                 <input type="checkbox" id="id-require-medicare" />
-                <span><code>require_medicare</code> (AU Medicare Card)</span>
-              </label>
-              <label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:12.5px;margin:0;cursor:pointer;">
+                <span class="scb-ps-switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <label class="scb-ps-toggle scb-ps-toggle-private">
+              <span class="scb-ps-toggle-body">
+                <span class="scb-ps-toggle-title">
+                  <code>allow_returning_passkey</code>
+                  <span class="scb-badge scb-badge-slate">1-Tap Reuse</span>
+                </span>
+                <span class="scb-ps-toggle-desc">Allow returning verified users to confirm in 1 tap instead of re-scanning ID</span>
+              </span>
+              <span class="scb-ps-switch">
                 <input type="checkbox" id="id-allow-returning" checked />
-                <span><code>allow_returning_passkey</code> (1-Tap Reuse)</span>
-              </label>
-            </div>
-
-            <div style="display:flex;gap:14px;flex-wrap:wrap;">
-              <label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:12.5px;margin:0;cursor:pointer;">
-                <input type="checkbox" data-scope-check="au_medicare" />
-                <span><code>au_medicare</code></span>
-              </label>
-              <label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:12.5px;margin:0;cursor:pointer;">
-                <input type="checkbox" data-scope-check="bank:apra_adi" />
-                <span><code>bank:apra_adi</code> (AU Bank)</span>
-              </label>
-              <label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:12.5px;margin:0;cursor:pointer;">
-                <input type="checkbox" data-scope-check="bank:name_matched" />
-                <span><code>bank:name_matched</code> (ID ↔ Bank Name)</span>
-              </label>
-            </div>
-
-            <div class="scb-field-row">
-              <div class="scb-field">
-                <label for="id-au-state-scope">AU Issuing State Scope (<code>au_state:*</code>)</label>
-                <select id="id-au-state-scope">
-                  <option value="" selected>None</option>
-                  <option value="au_state:NSW">au_state:NSW (New South Wales)</option>
-                  <option value="au_state:VIC">au_state:VIC (Victoria)</option>
-                  <option value="au_state:QLD">au_state:QLD (Queensland)</option>
-                  <option value="au_state:WA">au_state:WA (Western Australia)</option>
-                  <option value="au_state:SA">au_state:SA (South Australia)</option>
-                  <option value="au_state:TAS">au_state:TAS (Tasmania)</option>
-                  <option value="au_state:ACT">au_state:ACT (Australian Capital Territory)</option>
-                  <option value="au_state:NT">au_state:NT (Northern Territory)</option>
-                  <option value="au_state:COMMONWEALTH">au_state:COMMONWEALTH (AU Passport / ImmiCard)</option>
-                </select>
-              </div>
-              <div class="scb-field">
-                <label for="id-country-scope">Specific ID Country Scope (<code>country:*</code>)</label>
-                <select id="id-country-scope">
-                  <option value="" selected>None</option>
-                  <option value="country:AU">country:AU (Australia)</option>
-                  <option value="country:NZ">country:NZ (New Zealand)</option>
-                  <option value="country:GB">country:GB (United Kingdom)</option>
-                  <option value="country:US">country:US (United States)</option>
-                  <option value="country:CA">country:CA (Canada)</option>
-                  <option value="country:SG">country:SG (Singapore)</option>
-                </select>
-              </div>
-            </div>
+                <span class="scb-ps-switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
           </div>
 
           <!-- Collapsible: Accepted Document Types -->
@@ -584,6 +579,137 @@ export function renderIdentityPage(
               Leave all unchecked to accept the default document set for the selected country filter.
             </span>
           </details>
+        </section>
+
+        <!-- Right Axis: Disclosed to Your App (User-Consented JWT) -->
+        <section class="scb-card scb-ps-axis scb-ps-axis-disclosed">
+          <div class="scb-card-head" style="margin-bottom:0;">
+            <div>
+              <h2>Disclosed to Your App (User-Consented)</h2>
+              <p style="margin-bottom:0;">Every enabled scope appears explicitly on the user’s 23Pass confirmation screen and unlocks matching claims in the report &amp; <code>signed_evidence_jwt</code>.</p>
+            </div>
+            <span class="scb-badge scb-badge-amber">Opt-In Only · Consent Screen</span>
+          </div>
+
+          <div class="scb-ps-group-label">Opt-In Verification Metadata Scopes (<code>required_scopes</code>)</div>
+          <div class="scb-ps-toggle-list">
+            <label class="scb-ps-toggle scb-ps-toggle-warn">
+              <span class="scb-ps-toggle-body">
+                <span class="scb-ps-toggle-title">
+                  <code>identity:document_metadata</code>
+                  <span class="scb-badge scb-badge-amber">Doc · Expiry · Liveness</span>
+                </span>
+                <span class="scb-ps-toggle-desc">Unlocks doc type, issuing country, nationality, expiry date, liveness &amp; timestamps</span>
+              </span>
+              <span class="scb-ps-switch">
+                <input type="checkbox" data-scope-check="identity:document_metadata" />
+                <span class="scb-ps-switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <label class="scb-ps-toggle">
+              <span class="scb-ps-toggle-body">
+                <span class="scb-ps-toggle-title">
+                  <code>identity:country</code>
+                  <span class="scb-badge scb-badge-teal">1 ISO-2 Claim</span>
+                </span>
+                <span class="scb-ps-toggle-desc">Verified photo ID issuing country ISO-2 only (omits expiry &amp; doc type)</span>
+              </span>
+              <span class="scb-ps-switch">
+                <input type="checkbox" data-scope-check="identity:country" />
+                <span class="scb-ps-switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <label class="scb-ps-toggle">
+              <span class="scb-ps-toggle-body">
+                <span class="scb-ps-toggle-title">
+                  <code>location:country</code>
+                  <span class="scb-badge scb-badge-blue">IP + AU VPN</span>
+                </span>
+                <span class="scb-ps-toggle-desc">Current physical network IP country &amp; Australian VPN detection signal</span>
+              </span>
+              <span class="scb-ps-switch">
+                <input type="checkbox" data-scope-check="location:country" />
+                <span class="scb-ps-switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+          </div>
+
+          <div class="scb-ps-group-label">Non-PII Proof Scopes (Boolean Yes/No Claims)</div>
+          <div class="scb-ps-toggle-list">
+            <label class="scb-ps-toggle">
+              <span class="scb-ps-toggle-body">
+                <span class="scb-ps-toggle-title">
+                  <code>au_medicare</code>
+                  <span class="scb-badge scb-badge-green">Boolean</span>
+                </span>
+                <span class="scb-ps-toggle-desc">Confirms AU Medicare proof claim in the signed verification report</span>
+              </span>
+              <span class="scb-ps-switch">
+                <input type="checkbox" data-scope-check="au_medicare" />
+                <span class="scb-ps-switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <label class="scb-ps-toggle">
+              <span class="scb-ps-toggle-body">
+                <span class="scb-ps-toggle-title">
+                  <code>bank:apra_adi</code>
+                  <span class="scb-badge scb-badge-blue">AU Bank</span>
+                </span>
+                <span class="scb-ps-toggle-desc">Confirms user holds an active Australian APRA-regulated ADI bank account</span>
+              </span>
+              <span class="scb-ps-switch">
+                <input type="checkbox" data-scope-check="bank:apra_adi" />
+                <span class="scb-ps-switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <label class="scb-ps-toggle">
+              <span class="scb-ps-toggle-body">
+                <span class="scb-ps-toggle-title">
+                  <code>bank:name_matched</code>
+                  <span class="scb-badge scb-badge-blue">ID ↔ Bank</span>
+                </span>
+                <span class="scb-ps-toggle-desc">Confirms verified photo ID name matches the APRA ADI bank account holder</span>
+              </span>
+              <span class="scb-ps-switch">
+                <input type="checkbox" data-scope-check="bank:name_matched" />
+                <span class="scb-ps-switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+          </div>
+
+          <div class="scb-field-row">
+            <div class="scb-field">
+              <label for="id-au-state-scope">AU Issuing State Scope (<code>au_state:*</code>)</label>
+              <select id="id-au-state-scope">
+                <option value="" selected>None</option>
+                <option value="au_state:NSW">au_state:NSW (New South Wales)</option>
+                <option value="au_state:VIC">au_state:VIC (Victoria)</option>
+                <option value="au_state:QLD">au_state:QLD (Queensland)</option>
+                <option value="au_state:WA">au_state:WA (Western Australia)</option>
+                <option value="au_state:SA">au_state:SA (South Australia)</option>
+                <option value="au_state:TAS">au_state:TAS (Tasmania)</option>
+                <option value="au_state:ACT">au_state:ACT (Australian Capital Territory)</option>
+                <option value="au_state:NT">au_state:NT (Northern Territory)</option>
+                <option value="au_state:COMMONWEALTH">au_state:COMMONWEALTH (AU Passport / ImmiCard)</option>
+              </select>
+            </div>
+            <div class="scb-field">
+              <label for="id-country-scope">Specific ID Country Scope (<code>country:*</code>)</label>
+              <select id="id-country-scope">
+                <option value="" selected>None</option>
+                <option value="country:AU">country:AU (Australia)</option>
+                <option value="country:NZ">country:NZ (New Zealand)</option>
+                <option value="country:GB">country:GB (United Kingdom)</option>
+                <option value="country:US">country:US (United States)</option>
+                <option value="country:CA">country:CA (Canada)</option>
+                <option value="country:SG">country:SG (Singapore)</option>
+              </select>
+            </div>
+          </div>
 
           <!-- Collapsible: Blind Record Matching & Higher-Tier Scopes -->
           <details style="border:1px solid var(--amber-border);border-radius:10px;padding:10px 12px;background:var(--amber-soft);">
@@ -641,7 +767,7 @@ export function renderIdentityPage(
 
               <div style="display:flex;flex-direction:column;gap:6px;">
                 <strong style="font-size:12px;color:var(--ink);">Consented Personal Details &amp; DVS Scopes (Explicit User Consent Checkbox)</strong>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;">
                   <label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:12px;margin:0;cursor:pointer;">
                     <input type="checkbox" data-scope-check="identity:name_display" />
                     <span><code>identity:name_display</code> (KYB+)</span>
@@ -688,38 +814,78 @@ export function renderIdentityPage(
               </div>
             </div>
           </details>
+        </section>
+      </div>
 
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <button type="submit" id="scb-id-submit" class="scb-btn scb-btn-primary">
-              Create Live 23Pass Identity Session
-            </button>
-            <span class="scb-submeta">Returns hosted <code>auth.23pass.com/id/ids_…</code> URL &amp; redirects back here on completion.</span>
+      <!-- 3. Balanced Bottom Strip: Exact Upstream API Payload & Launch Panel -->
+      <section class="scb-card">
+        <div class="scb-ps-launch-grid">
+          <div style="min-width:0;">
+            <div class="scb-card-head" style="margin-bottom:8px;">
+              <div>
+                <h2>2. Exact Upstream API Payload Preview</h2>
+                <p style="margin-bottom:0;">Live JSON sent to <code>POST ${escapeHtml(config.identityOrigin)}/api/v1/identity/sessions</code>.</p>
+              </div>
+              <button type="button" id="scb-id-copy-json" class="scb-btn scb-btn-sm scb-btn-outline">Copy JSON</button>
+            </div>
+            <pre id="scb-id-payload-preview" class="scb-pre" style="margin-top:0;max-height:300px;">{}</pre>
+            <div class="scb-ps-guarantees">
+              <div class="scb-ps-guarantee">
+                <strong>Zero Surprise Leakage</strong>
+                Default sessions omit <code>doc_type</code>, <code>issuing_country</code>, <code>nationality</code>, <code>id_expiry_date</code>, IP country &amp; VPN flags.
+              </div>
+              <div class="scb-ps-guarantee">
+                <strong>Transparent User Consent</strong>
+                Every requested scope is shown explicitly on the 23Pass confirmation screen before sharing.
+              </div>
+              <div class="scb-ps-guarantee">
+                <strong>Separated Country Controls</strong>
+                Filter accepted IDs independently from physical IP location so travellers pass unless geofenced.
+              </div>
+              <div class="scb-ps-guarantee">
+                <strong>Instant Redaction</strong>
+                Click <code>Redact Claims</code> on any verified session below to scrub ephemeral claims on demand.
+              </div>
+            </div>
           </div>
-        </form>
+
+          <div class="scb-ps-launch-panel">
+            <div>
+              <h3 style="margin-bottom:4px;">Launch Live Hosted Session</h3>
+              <p class="scb-submeta" style="margin:0;">Attach a matter reference and expiry window, then launch directly against <code>${escapeHtml(config.authOrigin)}</code>.</p>
+            </div>
+
+            <div class="scb-field-row">
+              <div class="scb-field">
+                <label for="id-ref">Matter / Client Reference ID</label>
+                <input id="id-ref" name="clientReferenceId" value="${escapeHtml(defaultPreset.clientReferenceId)}" maxlength="100" required />
+              </div>
+              <div class="scb-field">
+                <label for="id-exp">Expiry Window</label>
+                <select id="id-exp" name="expiresInMinutes">
+                  <option value="10">10 minutes</option>
+                  <option value="15">15 minutes</option>
+                  <option value="30" selected>30 minutes</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="scb-id-disclosure-summary" class="scb-ps-summary-box">
+              <strong>Strict Zero-Metadata Posture:</strong> Only verified Yes/No assertion is returned. Document type, expiry, issuing country, and IP geolocation remain withheld.
+            </div>
+
+            <button type="submit" id="scb-id-submit" class="scb-btn scb-btn-primary" style="width:100%;padding:12px 16px;font-size:14px;">
+              Create Live 23Pass Identity Session →
+            </button>
+            <span class="scb-submeta" style="text-align:center;">
+              Returns hosted <code>auth.23pass.com/id/ids_…</code> URL &amp; redirects back here on completion.
+            </span>
+          </div>
+        </div>
 
         <div id="scb-id-receipt" class="scb-receipt"></div>
       </section>
-
-      <section class="scb-card">
-        <div class="scb-card-head">
-          <div>
-            <h2>2. Exact Upstream API Payload Preview</h2>
-            <p style="margin-bottom:0;">Live preview of the JSON sent to <code>POST ${escapeHtml(config.identityOrigin)}/api/v1/identity/sessions</code>.</p>
-          </div>
-          <span id="scb-id-privacy-pill" class="scb-badge scb-badge-green">Minimal Yes/No Only</span>
-        </div>
-        <pre id="scb-id-payload-preview" class="scb-pre">{}</pre>
-        <div style="margin-top:16px;">
-          <h3>Strict Scope-Gated Verification Reports</h3>
-          <ul class="scb-evidence-list" style="margin-top:6px;">
-            <li><strong>Zero Surprise Leakage:</strong> Default sessions omit <code>doc_type</code>, <code>issuing_country</code>, <code>nationality</code>, <code>id_expiry_date</code>, <code>country</code> (IP), and <code>is_au_vpn</code> from both the JSON report and <code>signed_evidence_jwt</code>.</li>
-            <li><strong>Transparent User Consent:</strong> Requesting <code>identity:document_metadata</code>, <code>identity:country</code>, <code>location:country</code>, blind matches, or display scopes surfaces each scope on the user’s 23Pass confirmation screen before anything is shared.</li>
-            <li><strong>Separated Country Controls:</strong> Filter accepted IDs (<code>allowed_countries</code>) independently from physical IP location (<code>allowed_physical_countries</code>) so verified citizens travelling overseas still pass unless geofenced.</li>
-            <li><strong>Instant Redaction:</strong> Click <code>Redact Claims</code> on any verified session to scrub ephemeral claims, document metadata, and country fields on demand.</li>
-          </ul>
-        </div>
-      </section>
-    </div>
+    </form>
 
     <section class="scb-card" id="identity-feed">
       <div class="scb-card-head">
@@ -800,6 +966,11 @@ export function renderIdentityPageScript(
       var previewEl = document.getElementById('scb-id-payload-preview');
       var privacyPillEl = document.getElementById('scb-id-privacy-pill');
       var presetNoteEl = document.getElementById('scb-id-preset-note');
+      var activePresetBadgeEl = document.getElementById('scb-id-active-preset-badge');
+      var meterFillEl = document.getElementById('scb-ps-meter-fill');
+      var disclosureSummaryEl = document.getElementById('scb-id-disclosure-summary');
+      var copyJsonBtn = document.getElementById('scb-id-copy-json');
+      var spectrumStops = Array.prototype.slice.call(document.querySelectorAll('[data-ps-level]'));
       var feedEl = document.getElementById('scb-identity-sessions-list');
       var pollBadge = document.getElementById('scb-id-poll-badge');
       var refreshAllBtn = document.getElementById('scb-id-refresh-all');
@@ -1089,25 +1260,79 @@ export function renderIdentityPageScript(
         if (previewEl) {
           previewEl.textContent = JSON.stringify(up, null, 2);
         }
+
+        var scopes = req.requiredScopes || [];
+        var hasDisplay = scopes.some(function (s) { return Boolean(DISPLAY_SCOPES[s]); });
+        var hasDocMeta = scopes.indexOf('identity:document_metadata') !== -1;
+        var hasIdCountry = scopes.indexOf('identity:country') !== -1;
+        var hasLocCountry = scopes.indexOf('location:country') !== -1;
+        var hasMeta = scopes.some(function (s) { return Boolean(METADATA_SCOPES[s]); });
+        var hasBlindMatch = Boolean(
+          req.expectedFullName || req.expectedBirthYm || req.expectedDob || req.expectedEmail || (req.expectedBsb && req.expectedAccountNumber)
+        );
+        var isHighAssurance = Boolean(
+          req.requireHardwareKey || req.verificationMode === 'strong' || hasDisplay || hasBlindMatch
+        );
+
+        var level = 0;
+        if (isHighAssurance) {
+          level = 3;
+        } else if (hasDocMeta || (hasIdCountry && hasLocCountry)) {
+          level = 2;
+        } else if (hasMeta || scopes.length > 0) {
+          level = 1;
+        }
+
+        for (var si = 0; si < spectrumStops.length; si++) {
+          var stopLvl = Number(spectrumStops[si].getAttribute('data-ps-level'));
+          if (stopLvl === level) spectrumStops[si].classList.add('is-active');
+          else spectrumStops[si].classList.remove('is-active');
+        }
+
+        if (meterFillEl) {
+          var widths = ['14%', '42%', '72%', '100%'];
+          var colors = ['var(--green)', 'var(--teal)', 'var(--amber)', 'var(--red)'];
+          meterFillEl.style.width = widths[level] || '14%';
+          meterFillEl.style.backgroundColor = colors[level] || 'var(--green)';
+        }
+
         if (privacyPillEl) {
-          var scopes = req.requiredScopes || [];
-          var hasDisplay = scopes.some(function (s) { return Boolean(DISPLAY_SCOPES[s]); });
-          var hasMeta = scopes.some(function (s) { return Boolean(METADATA_SCOPES[s]); });
-          var hasBlindMatch = Boolean(
-            req.expectedFullName || req.expectedBirthYm || req.expectedDob || req.expectedEmail || (req.expectedBsb && req.expectedAccountNumber)
-          );
+          var scopePrefix = scopes.length + ' Disclosed Scope' + (scopes.length === 1 ? '' : 's') + ' · ';
           if (hasDisplay) {
             privacyPillEl.className = 'scb-badge scb-badge-amber';
-            privacyPillEl.textContent = 'Consented Details (Explicit Consent)';
+            privacyPillEl.textContent = scopePrefix + 'Consented Details (Explicit Consent)';
+          } else if (req.requireHardwareKey || req.verificationMode === 'strong') {
+            privacyPillEl.className = 'scb-badge scb-badge-red';
+            privacyPillEl.textContent = scopePrefix + 'High-Assurance 3FA/4FA';
           } else if (hasMeta) {
             privacyPillEl.className = 'scb-badge scb-badge-teal';
-            privacyPillEl.textContent = 'Includes Opt-In Metadata Scopes';
+            privacyPillEl.textContent = scopePrefix + 'Opt-In Metadata Scopes';
           } else if (hasBlindMatch) {
             privacyPillEl.className = 'scb-badge scb-badge-purple';
             privacyPillEl.textContent = 'Private Yes/No + Blind Match';
           } else {
             privacyPillEl.className = 'scb-badge scb-badge-green';
-            privacyPillEl.textContent = 'Minimal Yes/No Only';
+            privacyPillEl.textContent = scopes.length > 0 ? scopePrefix + 'Non-PII Proof Scopes' : '0 Disclosed Scopes · Minimal Yes/No Only';
+          }
+        }
+
+        if (disclosureSummaryEl) {
+          if (scopes.length === 0 && !hasBlindMatch) {
+            disclosureSummaryEl.className = 'scb-ps-summary-box';
+            disclosureSummaryEl.innerHTML =
+              '<strong>Strict Zero-Metadata Posture:</strong> Only verified Yes/No assertion is returned. Document type, expiry, issuing country, and IP geolocation remain withheld.';
+          } else if (hasDisplay || hasDocMeta || hasBlindMatch) {
+            disclosureSummaryEl.className = 'scb-ps-summary-box is-elevated';
+            disclosureSummaryEl.innerHTML =
+              '<strong>Elevated Consent Required:</strong> User will explicitly confirm <code>' +
+              esc(scopes.join(', ') || 'blind_match') +
+              '</code> before anything is included in the verification report &amp; JWT.';
+          } else {
+            disclosureSummaryEl.className = 'scb-ps-summary-box is-scoped';
+            disclosureSummaryEl.innerHTML =
+              '<strong>Scoped Minimal Disclosure:</strong> Unlocks <code>' +
+              esc(scopes.join(', ')) +
+              '</code> on consent; all other document metadata &amp; raw PII remain omitted.';
           }
         }
       }
@@ -1225,6 +1450,22 @@ export function renderIdentityPageScript(
       }
 
       var presetBtns = document.querySelectorAll('[data-id-preset]');
+      var presetPillBtns = Array.prototype.slice.call(document.querySelectorAll('.scb-preset-btn[data-id-preset]'));
+      function markActivePreset(pid, label) {
+        for (var pb = 0; pb < presetPillBtns.length; pb++) {
+          if (presetPillBtns[pb].getAttribute('data-id-preset') === pid) {
+            presetPillBtns[pb].classList.add('is-active');
+          } else {
+            presetPillBtns[pb].classList.remove('is-active');
+          }
+        }
+        if (activePresetBadgeEl) {
+          activePresetBadgeEl.innerHTML = label
+            ? 'Active: <strong>' + esc(label) + '</strong>'
+            : 'Active: <strong>Custom Configuration</strong>';
+        }
+      }
+
       for (var i = 0; i < presetBtns.length; i++) {
         presetBtns[i].addEventListener('click', function () {
           var pid = this.getAttribute('data-id-preset');
@@ -1265,7 +1506,21 @@ export function renderIdentityPageScript(
             if (el) el.value = '';
           });
           if (presetNoteEl) presetNoteEl.textContent = found.summary;
+          markActivePreset(found.id, found.label);
           syncPreview();
+        });
+      }
+
+      if (copyJsonBtn) {
+        copyJsonBtn.addEventListener('click', function () {
+          var text = previewEl ? previewEl.textContent || '' : '';
+          if (!text) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).catch(function () {});
+          }
+          var prev = copyJsonBtn.textContent;
+          copyJsonBtn.textContent = 'Copied ✓';
+          setTimeout(function () { copyJsonBtn.textContent = prev; }, 1600);
         });
       }
 
@@ -1278,9 +1533,13 @@ export function renderIdentityPageScript(
               countriesEl.value = 'AU';
             }
           }
+          markActivePreset('', '');
           syncPreview();
         });
-        form.addEventListener('input', syncPreview);
+        form.addEventListener('input', function () {
+          markActivePreset('', '');
+          syncPreview();
+        });
 
         form.addEventListener('submit', function (e) {
           e.preventDefault();
@@ -1331,7 +1590,7 @@ export function renderIdentityPageScript(
             .finally(function () {
               if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.textContent = 'Create Live 23Pass Identity Session';
+                submitBtn.textContent = 'Create Live 23Pass Identity Session →';
               }
             });
         });

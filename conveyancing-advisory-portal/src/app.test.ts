@@ -593,6 +593,11 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.match(identityHtml, /allowed_document_types/);
     assert.match(identityHtml, /identity:name_display/);
     assert.match(identityHtml, /identity:au_document_dvs/);
+    assert.match(identityHtml, /Data Minimization &amp; Disclosure Spectrum/);
+    assert.match(identityHtml, /data-ps-level="0"/);
+    assert.match(identityHtml, /Verified Privately Inside 23Pass/);
+    assert.match(identityHtml, /Disclosed to Your App/);
+    assert.match(identityHtml, /id="scb-id-copy-json"/);
     assert.doesNotMatch(identityHtml, /\sonclick=|\sonchange=/i);
 
     // 2. Full valid payload forwards every supported 23Pass Identity option cleanly
