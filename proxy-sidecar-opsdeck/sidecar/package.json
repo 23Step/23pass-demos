@@ -8,6 +8,6 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
-    "@23pass/authd": "^2.6.0"
+    "@23pass/authd": "^2.7.0"
   }
 }

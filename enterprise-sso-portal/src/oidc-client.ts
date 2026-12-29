@@ -70,14 +70,17 @@ const STRENGTH_RANK: Record<KycStrength, number> = {
 };
 
 export function satisfiesStrengthTier(
-  actual: KycStrength | null | undefined,
+  actual: KycStrength | 'none' | null | undefined,
   required: KycStrength,
 ): boolean {
-  if (!actual) return false;
+  if (!actual || actual === 'none') return false;
   return (STRENGTH_RANK[actual] ?? 0) >= (STRENGTH_RANK[required] ?? 1);
 }
 
-export function buildAcrValue(minStrength: KycStrength, requireHardwareKey = false): string {
+export function buildAcrValue(
+  minStrength: KycStrength | 'none',
+  requireHardwareKey = false,
+): string {
   return requireHardwareKey
     ? `urn:23pass:strength:${minStrength}:hwk`
     : `urn:23pass:strength:${minStrength}`;
