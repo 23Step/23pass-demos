@@ -346,9 +346,43 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(idCreate.status, 201);
     const idCall = upstreamCalls.find((c) => c.url.endsWith('/api/v1/identity/sessions'));
     assert.equal(idCall?.body?.expires_in_minutes, 30);
+    assert.equal(idCall?.body?.required_scopes, undefined);
     const setCookie = idCreate.headers.get('Set-Cookie') ?? '';
     assert.ok(setCookie.includes('__Host-demo_sid='));
     const cookieA = setCookie.split(';')[0]!;
+
+    // Explicit valid metadata & display scopes are forwarded verbatim (23Pass enforces org tier server-side)
+    const scopedIdCreate = await app.fetch(
+      new Request('https://try23pass.com.au/api/identity/sessions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://try23pass.com.au',
+          'Sec-Fetch-Site': 'same-origin',
+          Cookie: cookieA,
+        },
+        body: JSON.stringify({
+          type: 'document_selfie',
+          verificationMode: 'biometric_only',
+          allowedCountries: ['*'],
+          requiredScopes: [
+            'identity:document_metadata',
+            'location:country',
+            'identity:name_display',
+          ],
+          clientReferenceId: 'HCA-FIRB-META',
+        }),
+      }),
+    );
+    assert.equal(scopedIdCreate.status, 201);
+    const scopedIdCall = upstreamCalls
+      .filter((c) => c.url.endsWith('/api/v1/identity/sessions'))
+      .at(-1);
+    assert.deepEqual(scopedIdCall?.body?.required_scopes, [
+      'identity:document_metadata',
+      'location:country',
+      'identity:name_display',
+    ]);
 
     assert.equal(
       (
@@ -486,8 +520,8 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     );
     assert.equal(phishRes.status, 400);
 
-    // Tight per-IP rate limit: 5 creations allowed per 10 min (1 already used above; 4 more succeed, 6th returns 429)
-    for (let i = 0; i < 4; i++) {
+    // Tight per-IP rate limit: 5 creations allowed per 10 min (2 already used above; 3 more succeed, 6th returns 429)
+    for (let i = 0; i < 3; i++) {
       const okRateRes = await app.fetch(
         new Request('https://try23pass.com.au/api/identity/sessions', {
           method: 'POST',
@@ -513,6 +547,178 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
       }),
     );
     assert.equal(rateLimitedRes.status, 429);
+  });
+
+  it('forwards full KYC Identity options (scopes, geofencing, HWK, Medicare, freshness, doc types, blind match, DVS) and rejects invalid inputs', async () => {
+    const cfg = loadDemoPortalConfig({
+      PASS23_DEMO_HOSTNAME: 'try23pass.com.au',
+      PASS23_IDENTITY_API_KEY: 'sk_test_identity_demo_key_1234',
+      PASS23_COOKIE_SECRET: 'b'.repeat(64),
+    });
+
+    const capturedPayloads: Array<Record<string, unknown>> = [];
+    cfg.fetchImpl = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/api/v1/identity/sessions') && init?.method === 'POST') {
+        const parsed = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>;
+        capturedPayloads.push(parsed);
+        return Response.json(
+          {
+            id: 'ids_full_opts_1',
+            type: parsed.type ?? 'document_selfie',
+            status: 'requires_input',
+            url: 'https://auth.23pass.com/id/ids_full_opts_1#client_secret=test',
+            required_strength: parsed.required_strength ?? 'standard',
+            required_scopes: parsed.required_scopes ?? ['au_human'],
+          },
+          { status: 201 },
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    };
+
+    const { app } = createDemoPortalApp(cfg);
+
+    // 1. Rendered /identity page exposes all KYC options without inline CSP-violating handlers
+    const identityPageRes = await app.fetch(new Request('https://try23pass.com.au/identity'));
+    assert.equal(identityPageRes.status, 200);
+    const identityHtml = await identityPageRes.text();
+    assert.match(identityHtml, /identity:document_metadata/);
+    assert.match(identityHtml, /identity:country/);
+    assert.match(identityHtml, /location:country/);
+    assert.match(identityHtml, /allowed_physical_countries/);
+    assert.match(identityHtml, /require_hardware_key/);
+    assert.match(identityHtml, /require_medicare/);
+    assert.match(identityHtml, /max_id_age_days/);
+    assert.match(identityHtml, /allowed_document_types/);
+    assert.match(identityHtml, /identity:name_display/);
+    assert.match(identityHtml, /identity:au_document_dvs/);
+    assert.doesNotMatch(identityHtml, /\sonclick=|\sonchange=/i);
+
+    // 2. Full valid payload forwards every supported 23Pass Identity option cleanly
+    const fullRes = await app.fetch(
+      new Request('https://try23pass.com.au/api/identity/sessions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://try23pass.com.au',
+          'Sec-Fetch-Site': 'same-origin',
+        },
+        body: JSON.stringify({
+          type: 'document_selfie',
+          verificationMode: 'standard',
+          allowedCountries: ['AU', 'NZ'],
+          allowedPhysicalCountries: ['AU'],
+          requireHardwareKey: true,
+          requireMedicare: true,
+          allowReturningPasskey: false,
+          maxIdAgeDays: 90,
+          allowedDocumentTypes: ['au_driver_licence', 'au_passport'],
+          requiredScopes: [
+            'identity:document_metadata',
+            'identity:country',
+            'location:country',
+            'au_state:NSW',
+            'country:AU',
+            'identity:au_document_dvs',
+          ],
+          emailLock: 'custom_domains',
+          emailDomains: ['harbour.com.au', '*.harbour.com.au'],
+          emailMaxAgeDays: 45,
+          expectedFullName: 'Jane Elizabeth Citizen',
+          expectedBirthYm: '1990-05',
+          expectedEmail: 'jane@harbour.com.au',
+          expectedBsb: '062-000',
+          expectedAccountNumber: '10482911',
+          expectedPairwiseSub: 'p23id_8c887395e3c2435069771c7eb438',
+          disclosedClaimsTtlMinutes: 30,
+          dvsConsentPurpose: 'ARNECC property VOI and AML/CTF CDD',
+          clientReferenceId: 'HCA-FULL-2026',
+        }),
+      }),
+    );
+    assert.equal(fullRes.status, 201);
+    const up = capturedPayloads[0]!;
+    assert.deepEqual(up.allowed_countries, ['AU', 'NZ']);
+    assert.deepEqual(up.allowed_physical_countries, ['AU']);
+    assert.equal(up.require_hardware_key, true);
+    assert.equal(up.require_medicare, true);
+    assert.equal(up.max_id_age_days, 90);
+    assert.deepEqual(up.options, {
+      allow_returning_passkey: false,
+      allowed_document_types: ['au_driver_licence', 'au_passport'],
+    });
+    assert.deepEqual(up.required_scopes, [
+      'identity:document_metadata',
+      'identity:country',
+      'location:country',
+      'au_state:NSW',
+      'country:AU',
+      'identity:au_document_dvs',
+    ]);
+    assert.deepEqual(up.email_filter, {
+      mode: 'trusted_domains',
+      allowed_domains: ['harbour.com.au', '*.harbour.com.au'],
+      allowed_emails: [],
+      max_age_days: 45,
+    });
+    assert.equal(up.expected_full_name, 'Jane Elizabeth Citizen');
+    assert.equal(up.expected_birth_ym, '1990-05');
+    assert.equal(up.expected_email, 'jane@harbour.com.au');
+    assert.equal(up.expected_bsb, '062-000');
+    assert.equal(up.expected_account_number, '10482911');
+    assert.equal(up.expected_pairwise_sub, 'p23id_8c887395e3c2435069771c7eb438');
+    assert.equal(up.disclosed_claims_ttl_minutes, 30);
+    assert.deepEqual(up.dvs_consent, { purpose: 'ARNECC property VOI and AML/CTF CDD' });
+
+    // 3. Invalid scope, URL in name, malformed pairwise subject, and partial BSB are rejected 400
+    const badScope = await app.fetch(
+      new Request('https://try23pass.com.au/api/identity/sessions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://try23pass.com.au',
+          'Sec-Fetch-Site': 'same-origin',
+        },
+        body: JSON.stringify({
+          type: 'document_selfie',
+          requiredScopes: ['not:a_real_scope'],
+        }),
+      }),
+    );
+    assert.equal(badScope.status, 400);
+
+    const urlInName = await app.fetch(
+      new Request('https://try23pass.com.au/api/identity/sessions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://try23pass.com.au',
+          'Sec-Fetch-Site': 'same-origin',
+        },
+        body: JSON.stringify({
+          type: 'document_selfie',
+          expectedFullName: 'Visit https://evil.example',
+        }),
+      }),
+    );
+    assert.equal(urlInName.status, 400);
+
+    const partialBank = await app.fetch(
+      new Request('https://try23pass.com.au/api/identity/sessions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://try23pass.com.au',
+          'Sec-Fetch-Site': 'same-origin',
+        },
+        body: JSON.stringify({
+          type: 'document_selfie',
+          expectedBsb: '062-000',
+        }),
+      }),
+    );
+    assert.equal(partialBank.status, 400);
   });
 
   it('generates valid synthetic Conveyancing & Tax PDF 1.4 documents and escapes HTML', () => {
