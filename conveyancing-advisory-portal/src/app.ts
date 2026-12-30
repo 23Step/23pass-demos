@@ -19,18 +19,11 @@ import {
   type SavedPayee,
 } from './portal-data.js';
 import type { DemoPortalConfig } from './config.js';
-import { findDemoVaultPdfTemplate, generateDemoPortalPdf } from './sample-pdf.js';
 import type {
   DemoIdentitySessionDto,
   DemoIdentitySessionType,
   DemoPaginationMeta,
-  DemoVaultAccessEventDto,
-  DemoVaultLinkDto,
-  DemoVaultLinkMode,
-  DemoVerifyRequestDto,
-  DemoVerifyRequestKind,
-  DemoVerifyRequestReceiptDto,
-} from './verify-vault-types.js';
+} from './identity-types.js';
 import { renderLayout, type PolicySummaryView } from './views/layout.js';
 import {
   renderIdentityPage,
@@ -54,12 +47,6 @@ import {
   renderWireDeskScript,
   type WireLedgerEntry,
 } from './views/pages.js';
-import {
-  renderDocVaultPage,
-  renderDocVaultScript,
-  renderVerifyDeskPage,
-  renderVerifyDeskScript,
-} from './views/verify-vault-pages.js';
 
 type DemoVariables = {
   pass23?: Pass23RequestContext;
@@ -71,17 +58,12 @@ interface DemoSessionState {
   recentWires: WireLedgerEntry[];
   savedPayees: SavedPayee[];
   identitySessions: Map<string, DemoIdentitySessionDto>;
-  verifyRequests: Map<string, DemoVerifyRequestDto>;
-  vaultLinks: Map<string, DemoVaultLinkDto>;
 }
 
 const MAX_IN_MEMORY_LEDGER = 20;
 const MAX_DEMO_IDENTITY_ITEMS = 30;
-const MAX_DEMO_VERIFY_ITEMS = 30;
-const MAX_DEMO_VAULT_ITEMS = 30;
 const MAX_DEMO_SESSIONS = 500;
 const MAX_STANDARD_BODY_BYTES = 64 * 1024; // 64 KB cap for JSON/form POST bodies
-const MAX_VAULT_CREATE_BODY_BYTES = 16 * 1024; // 16 KB cap (synthetic server-generated PDF templates only)
 const DEMO_CREATE_RATE_WINDOW_MS = 10 * 60 * 1000;
 const DEMO_CREATE_RATE_MAX = 5;
 const DEMO_CREATE_GLOBAL_RATE_MAX = 25;
@@ -100,13 +82,6 @@ function containsDisallowedUrlText(value: string): boolean {
   return DISALLOWED_URL_TEXT_REGEX.test(value);
 }
 
-const ALLOWED_DEMO_WRAPPER_HOSTS = new Set<string>([
-  'try23pass.com.au',
-  '23pass.com.au',
-  'docs.23pass.com.au',
-]);
-
-const VALID_STRENGTHS = new Set<KycStrength>(['lite', 'standard', 'strong']);
 const VALID_IDENTITY_TYPES = new Set<DemoIdentitySessionType>([
   'document_selfie',
   'age_check',
@@ -215,16 +190,6 @@ const VALID_IDENTITY_STATUSES = new Set([
   'canceled',
   'expired',
 ]);
-const VALID_VERIFY_KINDS = new Set<DemoVerifyRequestKind>([
-  'caller_verify',
-  'bsb_verify',
-  'action_approval',
-]);
-const VALID_VAULT_MODES = new Set<DemoVaultLinkMode>([
-  'file_drop',
-  'upload_request',
-  'url_wrapper',
-]);
 
 function rememberBounded<T>(map: Map<string, T>, id: string, value: T, maxSize: number): void {
   if (map.has(id)) {
@@ -298,32 +263,6 @@ function readNumAny(obj: Record<string, unknown>, keys: readonly string[]): numb
   return NaN;
 }
 
-function readBoolAny(
-  obj: Record<string, unknown>,
-  keys: readonly string[],
-  fallback: boolean,
-): boolean {
-  for (const key of keys) {
-    const raw = obj[key];
-    if (typeof raw === 'boolean') return raw;
-    if (typeof raw === 'string') {
-      const norm = raw.trim().toLowerCase();
-      if (norm === 'true' || norm === '1' || norm === 'yes') return true;
-      if (norm === 'false' || norm === '0' || norm === 'no') return false;
-    }
-  }
-  return fallback;
-}
-
-function readStrength(
-  obj: Record<string, unknown>,
-  keys: readonly string[],
-  fallback: KycStrength,
-): KycStrength {
-  const raw = readStrAny(obj, keys, 20).toLowerCase();
-  return VALID_STRENGTHS.has(raw as KycStrength) ? (raw as KycStrength) : fallback;
-}
-
 function clampInt(value: number, min: number, max: number, fallback: number): number {
   if (!Number.isFinite(value)) return fallback;
   return Math.max(min, Math.min(max, Math.round(value)));
@@ -385,27 +324,6 @@ function resolveClientRateKey(c: Context, trustedGeoProvider: string): string {
   return resolveClientIp(c, trustedGeoProvider) || 'local';
 }
 
-function isAllowedDemoTargetUrl(
-  raw: string,
-  demoHostname: string,
-  allowLocalHttp: boolean,
-): boolean {
-  try {
-    const parsed = new URL(raw);
-    if (parsed.username || parsed.password) return false;
-    const host = parsed.hostname.toLowerCase();
-    const isLocalHost = host === 'localhost' || host === '127.0.0.1';
-    if (isLocalHost) {
-      return allowLocalHttp && (parsed.protocol === 'http:' || parsed.protocol === 'https:');
-    }
-    if (parsed.protocol !== 'https:') return false;
-    const normalizedDemoHost = demoHostname.trim().toLowerCase().replace(/:\d+$/, '');
-    return ALLOWED_DEMO_WRAPPER_HOSTS.has(host) || (normalizedDemoHost !== '' && host === normalizedDemoHost);
-  } catch {
-    return false;
-  }
-}
-
 function timingSafeSecretEqual(expected: string, provided: string): boolean {
   const a = crypto.createHash('sha256').update(expected, 'utf8').digest();
   const b = crypto.createHash('sha256').update(provided, 'utf8').digest();
@@ -445,15 +363,6 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
     }
   }
   return out;
-}
-
-function sanitizeAttachmentDisposition(rawHeader: string | null): string {
-  const match = rawHeader?.match(/filename="?([^";\r\n]+)"?/i);
-  const cleaned = (match?.[1] ?? 'vault-upload.bin')
-    .replace(/^.*[/\\]/, '')
-    .replace(/[^a-zA-Z0-9._-]/g, '_')
-    .slice(0, 120);
-  return `attachment; filename="${cleaned || 'vault-upload.bin'}"`;
 }
 
 function emptyPolicySummary(): PolicySummaryView {
@@ -581,7 +490,7 @@ export interface DemoPortalAppInstance {
 export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInstance {
   const app = new Hono<{ Variables: DemoVariables }>();
 
-  // Per-browser HMAC-signed session buckets (isolates anonymous visitors' wires, payees, Identity, Verify & Vault items)
+  // Per-browser HMAC-signed session buckets (isolates anonymous visitors' wires, payees & Identity items)
   const sessionSecretMaterial =
     config.cookieSecret || config.secretKey || crypto.randomBytes(32).toString('hex');
   const demoSessionHmacKey = crypto
@@ -620,8 +529,6 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
       recentWires: [],
       savedPayees: [...DEMO_SAVED_PAYEES],
       identitySessions: new Map<string, DemoIdentitySessionDto>(),
-      verifyRequests: new Map<string, DemoVerifyRequestDto>(),
-      vaultLinks: new Map<string, DemoVaultLinkDto>(),
     };
   }
 
@@ -865,8 +772,6 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
 
   const cspAuthOrigin = safeCspOrigin(config.authOrigin);
   const cspIdentityOrigin = safeCspOrigin(config.identityOrigin);
-  const cspVerifyOrigin = safeCspOrigin(config.verifyOrigin);
-  const cspVaultOrigin = safeCspOrigin(config.vaultOrigin);
 
   function getOrCreateCspNonce(c: Context<{ Variables: DemoVariables }>): string {
     const existing = c.get('cspNonce');
@@ -878,7 +783,7 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
 
   function buildCspHeader(nonce: string): string {
     const connectOrigins = Array.from(
-      new Set([cspAuthOrigin, cspIdentityOrigin, cspVerifyOrigin, cspVaultOrigin].filter(Boolean)),
+      new Set([cspAuthOrigin, cspIdentityOrigin].filter(Boolean)),
     );
     return [
       "default-src 'self'",
@@ -992,8 +897,6 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
       } else if (
         !config.allowInsecureLocalCookie &&
         (pathname.startsWith('/api/identity/') ||
-          pathname.startsWith('/api/verify-desk/') ||
-          pathname.startsWith('/api/doc-vault/') ||
           pathname.startsWith('/api/actions/'))
       ) {
         applySecurityHeaders(c);
@@ -1020,8 +923,6 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
       hostname: config.hostname,
       auth_origin: config.authOrigin,
       identity_origin: config.identityOrigin,
-      verify_origin: config.verifyOrigin,
-      vault_origin: config.vaultOrigin,
       configured: config.isConfigured,
       scale_to_zero: config.runtime.scaleToZero,
     }),
@@ -1364,60 +1265,6 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
   app.get('/actions/:slug', (c) => {
     const slug = c.req.param('slug').replace(/[^a-z0-9-]/gi, '');
     return c.redirect(`/actions#${slug}`, 302);
-  });
-
-  app.get('/verify-desk', async (c) => {
-    const pass23 = c.get('pass23') ?? null;
-    const session = getExistingDemoSession(c) ?? createEmptyDemoSession();
-    const policySummary = await readPolicySummary();
-    c.header('Cache-Control', 'no-store');
-    return c.html(
-      renderLayout({
-        title: '23Verify™ — Anti-Vishing & Anti-BEC Lab',
-        activeNav: 'verify-desk',
-        config,
-        pass23,
-        policySummary,
-        bodyHtml: renderVerifyDeskPage(
-          { config, pass23, policySummary },
-          listNewestFirst(session.verifyRequests),
-        ),
-        extraScripts: renderVerifyDeskScript(config, listNewestFirst(session.verifyRequests)),
-        cspNonce: getOrCreateCspNonce(c),
-      }),
-    );
-  });
-
-  app.get('/verify-desk/:slug', (c) => {
-    const slug = c.req.param('slug').replace(/[^a-z0-9-]/gi, '');
-    return c.redirect(`/verify-desk#${slug}`, 302);
-  });
-
-  app.get('/doc-vault', async (c) => {
-    const pass23 = c.get('pass23') ?? null;
-    const session = getExistingDemoSession(c) ?? createEmptyDemoSession();
-    const policySummary = await readPolicySummary();
-    c.header('Cache-Control', 'no-store');
-    return c.html(
-      renderLayout({
-        title: '23Vault™ — Encrypted Settlement & Tax Vault',
-        activeNav: 'doc-vault',
-        config,
-        pass23,
-        policySummary,
-        bodyHtml: renderDocVaultPage(
-          { config, pass23, policySummary },
-          listNewestFirst(session.vaultLinks),
-        ),
-        extraScripts: renderDocVaultScript(config, listNewestFirst(session.vaultLinks)),
-        cspNonce: getOrCreateCspNonce(c),
-      }),
-    );
-  });
-
-  app.get('/doc-vault/:slug', (c) => {
-    const slug = c.req.param('slug').replace(/[^a-z0-9-]/gi, '');
-    return c.redirect(`/doc-vault#${slug}`, 302);
   });
 
   app.get('/api-lab', async (c) => {
@@ -2271,700 +2118,6 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
     return c.json({ ok: true, session: upstream.data });
   });
 
-  // ===========================================================================
-  // 23Verify™ Scenarios API (`23verify.com.au` · `/api/v1/requests`)
-  // ===========================================================================
-
-  app.get('/api/verify-desk/requests', (c) => {
-    const session = getExistingDemoSession(c) ?? createEmptyDemoSession();
-    const page = parsePositiveInt(c.req.query('page'), 1, 1000);
-    const pageSize = parsePositiveInt(
-      c.req.query('page_size') ?? c.req.query('limit'),
-      25,
-      100,
-    );
-    const statusFilter = (c.req.query('status') ?? '').trim().toLowerCase();
-    const kindFilter = (c.req.query('kind') ?? '').trim().toLowerCase();
-    const search = (c.req.query('q') ?? c.req.query('search') ?? '').trim().toLowerCase();
-
-    let all = listNewestFirst(session.verifyRequests);
-    if (statusFilter && statusFilter !== 'all') {
-      all = all.filter((item) => item.status.toLowerCase() === statusFilter);
-    }
-    if (kindFilter && kindFilter !== 'all') {
-      all = all.filter((item) => item.kind.toLowerCase() === kindFilter);
-    }
-    if (search) {
-      all = all.filter((item) =>
-        `${item.short_code} ${item.action_summary} ${item.recipient_label ?? ''} ${item.external_ref ?? ''}`
-          .toLowerCase()
-          .includes(search),
-      );
-    }
-
-    const paged = paginateDemoArray(all, page, pageSize);
-    c.header('Cache-Control', 'no-store');
-    return c.json({
-      ok: true,
-      configured: config.verifyConfigured,
-      verify_origin: config.verifyOrigin,
-      requests: paged.items,
-      pagination: paged.pagination,
-    });
-  });
-
-  app.post('/api/verify-desk/requests', async (c) => {
-    if (!config.verifyConfigured) {
-      return c.json(
-        {
-          ok: false,
-          code: 'demo_unconfigured',
-          error: '23Verify™ is not configured on this demo instance yet.',
-        },
-        503,
-      );
-    }
-    if (!checkDemoCreateRateLimit(c, 'verify_create')) {
-      return c.json(
-        {
-          ok: false,
-          code: 'rate_limited',
-          error: 'Demo rate limit reached. Please wait a few minutes before creating more 23Verify™ requests.',
-        },
-        429,
-      );
-    }
-    const parsedBody = await parseJsonOrFormBody(c, MAX_STANDARD_BODY_BYTES);
-    if (!parsedBody.ok) {
-      return c.json({ ok: false, error: 'payload_too_large' }, 413);
-    }
-    const body = parsedBody.body;
-    const rawKind = readStrAny(body, ['kind'], 40).toLowerCase() || 'caller_verify';
-    if (!VALID_VERIFY_KINDS.has(rawKind as DemoVerifyRequestKind)) {
-      return c.json(
-        { ok: false, error: 'kind must be caller_verify, bsb_verify, or action_approval.' },
-        400,
-      );
-    }
-    const kind = rawKind as DemoVerifyRequestKind;
-    const actionSummary = readStrAny(body, ['actionSummary', 'action_summary'], 240);
-    if (actionSummary.length < 3) {
-      return c.json(
-        { ok: false, error: 'actionSummary must be at least 3 characters.' },
-        400,
-      );
-    }
-
-    const recipientLabel = readStrAny(body, ['recipientLabel', 'recipient_label'], 120);
-    const externalRef = readStrAny(body, ['externalRef', 'external_ref'], 120);
-    if (
-      containsDisallowedUrlText(actionSummary) ||
-      containsDisallowedUrlText(recipientLabel) ||
-      containsDisallowedUrlText(externalRef)
-    ) {
-      return c.json(
-        {
-          ok: false,
-          error: 'URLs, links, and email schemes are not permitted in public demo Verify text fields.',
-        },
-        400,
-      );
-    }
-
-    const expectedMobile = readStrAny(body, ['expectedMobile', 'expected_mobile'], 32);
-    const requiredStrength = readStrength(
-      body,
-      ['requiredStrength', 'required_strength'],
-      kind === 'action_approval' ? 'strong' : kind === 'bsb_verify' ? 'lite' : 'standard',
-    );
-    const expiresInMinutes = clampInt(
-      readNumAny(body, ['expiresInMinutes', 'expires_in_minutes']),
-      5,
-      30,
-      15,
-    );
-
-    const upstreamPayload: Record<string, unknown> = {
-      kind,
-      action_summary: actionSummary,
-      required_strength: requiredStrength,
-      expires_in_minutes: expiresInMinutes,
-    };
-    if (recipientLabel) upstreamPayload.recipient_label = recipientLabel;
-    if (externalRef) upstreamPayload.external_ref = externalRef;
-    if (expectedMobile) upstreamPayload.expected_mobile = expectedMobile;
-
-    if (kind === 'bsb_verify') {
-      const rawBsb = readStrAny(body, ['bsb'], 20);
-      const formattedBsb = formatBsb(rawBsb);
-      if (!formattedBsb) {
-        return c.json(
-          { ok: false, error: 'Enter a valid 6-digit Australian BSB (e.g. 062-000 or 802-985).' },
-          400,
-        );
-      }
-      upstreamPayload.bsb = formattedBsb;
-
-      const accountNumber = readStrAny(body, ['accountNumber', 'account_number'], 24);
-      if (accountNumber) {
-        const acctDigits = accountNumber.replace(/\D/g, '');
-        if (acctDigits.length < 4 || acctDigits.length > 9) {
-          return c.json(
-            { ok: false, error: 'Australian account number must be 4 to 9 digits.' },
-            400,
-          );
-        }
-        upstreamPayload.account_number = acctDigits;
-      }
-
-      const accountName = readStrAny(body, ['accountName', 'account_name'], 120);
-      if (accountName) {
-        if (containsDisallowedUrlText(accountName)) {
-          return c.json(
-            { ok: false, error: 'URLs are not permitted in public demo accountName.' },
-            400,
-          );
-        }
-        upstreamPayload.account_name = accountName;
-      }
-
-      const amountAud = readNumAny(body, ['amountAud', 'amount_aud']);
-      if (Number.isFinite(amountAud) && amountAud >= 0 && amountAud <= 100_000_000) {
-        upstreamPayload.amount_aud = Math.round(amountAud * 100) / 100;
-      }
-
-      // Public demo safety: never dispatch live small-payment payouts to arbitrary synthetic accounts.
-      upstreamPayload.send_bank_deposit_now = false;
-    }
-
-    const upstream = await callUpstreamJson<{ request?: DemoVerifyRequestDto }>(
-      config.verifyOrigin,
-      '/api/v1/requests',
-      config.verifyApiKey,
-      { method: 'POST', body: upstreamPayload },
-    );
-
-    if (!upstream.ok || !upstream.data.request) {
-      return c.json(
-        {
-          ok: false,
-          error: upstream.ok ? 'Upstream 23Verify™ returned an unexpected response.' : upstream.error,
-          details: upstream.ok ? undefined : upstream.details,
-        },
-        (upstream.ok ? 502 : upstream.status) as 400 | 401 | 403 | 404 | 409 | 500 | 502,
-      );
-    }
-
-    const session = getDemoSession(c);
-    const created = upstream.data.request;
-    rememberBounded(session.verifyRequests, created.id, created, MAX_DEMO_VERIFY_ITEMS);
-
-    c.header('Cache-Control', 'no-store');
-    return c.json(
-      {
-        ok: true,
-        upstream_endpoint: `POST ${config.verifyOrigin}/api/v1/requests`,
-        demo_bank_deposit_suppressed: kind === 'bsb_verify',
-        request: created,
-      },
-      201,
-    );
-  });
-
-  app.get('/api/verify-desk/requests/:id', async (c) => {
-    if (!checkDemoProxyRateLimit(c, 'verify_read')) {
-      return c.json({ ok: false, code: 'rate_limited', error: 'Rate limit exceeded.' }, 429);
-    }
-    const session = getExistingDemoSession(c);
-    const id = c.req.param('id').trim();
-    if (!session || !id || !session.verifyRequests.has(id)) {
-      return c.json(
-        {
-          ok: false,
-          code: 'not_found',
-          error: 'Verification request not found in this demo session.',
-        },
-        404,
-      );
-    }
-    if (!config.verifyConfigured) {
-      return c.json(
-        { ok: false, code: 'demo_unconfigured', error: 'Demo Verify API key not configured.' },
-        503,
-      );
-    }
-
-    const upstream = await callUpstreamJson<{
-      request?: DemoVerifyRequestDto;
-      receipt?: DemoVerifyRequestReceiptDto | null;
-    }>(config.verifyOrigin, `/api/v1/requests/${encodeURIComponent(id)}`, config.verifyApiKey);
-
-    if (!upstream.ok || !upstream.data.request) {
-      return c.json(
-        {
-          ok: false,
-          error: upstream.ok ? 'Unable to load 23Verify™ status.' : upstream.error,
-        },
-        (upstream.ok ? 502 : upstream.status) as 400 | 401 | 403 | 404 | 500 | 502,
-      );
-    }
-
-    rememberBounded(session.verifyRequests, id, upstream.data.request, MAX_DEMO_VERIFY_ITEMS);
-    c.header('Cache-Control', 'no-store');
-    return c.json({
-      ok: true,
-      request: upstream.data.request,
-      receipt: upstream.data.receipt ?? null,
-    });
-  });
-
-  app.post('/api/verify-desk/requests/:id/cancel', async (c) => {
-    if (!checkDemoProxyRateLimit(c, 'verify_cancel')) {
-      return c.json({ ok: false, code: 'rate_limited', error: 'Rate limit exceeded.' }, 429);
-    }
-    const session = getExistingDemoSession(c);
-    const id = c.req.param('id').trim();
-    const existing = session?.verifyRequests.get(id);
-    if (!session || !id || !existing) {
-      return c.json(
-        {
-          ok: false,
-          code: 'not_found',
-          error: 'Verification request not found in this demo session.',
-        },
-        404,
-      );
-    }
-    if (!config.verifyConfigured) {
-      return c.json(
-        { ok: false, code: 'demo_unconfigured', error: 'Demo Verify API key not configured.' },
-        503,
-      );
-    }
-
-    const upstream = await callUpstreamJson<{ cancelled?: boolean }>(
-      config.verifyOrigin,
-      `/api/v1/requests/${encodeURIComponent(id)}/cancel`,
-      config.verifyApiKey,
-      { method: 'POST' },
-    );
-
-    if (!upstream.ok) {
-      return c.json(
-        { ok: false, error: upstream.error },
-        upstream.status as 400 | 401 | 403 | 404 | 409 | 500 | 502,
-      );
-    }
-
-    const updated: DemoVerifyRequestDto = {
-      ...existing,
-      status: 'cancelled',
-      updated_at: new Date().toISOString(),
-    };
-    rememberBounded(session.verifyRequests, id, updated, MAX_DEMO_VERIFY_ITEMS);
-
-    c.header('Cache-Control', 'no-store');
-    return c.json({ ok: true, cancelled: true, request: updated });
-  });
-
-  // ===========================================================================
-  // 23Vault™ Scenarios API (`23vault.com.au` · `/api/v1/vault/*`)
-  // ===========================================================================
-
-  app.get('/api/doc-vault/links', (c) => {
-    const session = getExistingDemoSession(c) ?? createEmptyDemoSession();
-    const page = parsePositiveInt(c.req.query('page'), 1, 1000);
-    const pageSize = parsePositiveInt(
-      c.req.query('page_size') ?? c.req.query('limit'),
-      25,
-      100,
-    );
-    const statusFilter = (c.req.query('status') ?? '').trim().toLowerCase();
-    const modeFilter = (c.req.query('mode') ?? '').trim().toLowerCase();
-    const search = (c.req.query('q') ?? c.req.query('search') ?? '').trim().toLowerCase();
-
-    let all = listNewestFirst(session.vaultLinks);
-    if (statusFilter && statusFilter !== 'all') {
-      all = all.filter((item) => item.status.toLowerCase() === statusFilter);
-    }
-    if (modeFilter && modeFilter !== 'all') {
-      all = all.filter((item) => item.mode.toLowerCase() === modeFilter);
-    }
-    if (search) {
-      all = all.filter((item) =>
-        `${item.title} ${item.description ?? ''} ${item.file_name ?? ''} ${item.slug}`
-          .toLowerCase()
-          .includes(search),
-      );
-    }
-
-    const paged = paginateDemoArray(all, page, pageSize);
-    c.header('Cache-Control', 'no-store');
-    return c.json({
-      ok: true,
-      configured: config.vaultConfigured,
-      vault_origin: config.vaultOrigin,
-      links: paged.items,
-      pagination: paged.pagination,
-    });
-  });
-
-  app.post('/api/doc-vault/links', async (c) => {
-    if (!config.vaultConfigured) {
-      return c.json(
-        {
-          ok: false,
-          code: 'demo_unconfigured',
-          error: '23Vault™ is not configured on this demo instance yet.',
-        },
-        503,
-      );
-    }
-    if (!checkDemoCreateRateLimit(c, 'vault_create')) {
-      return c.json(
-        {
-          ok: false,
-          code: 'rate_limited',
-          error: 'Demo rate limit reached. Please wait a few minutes before creating more Vault links.',
-        },
-        429,
-      );
-    }
-    const parsedBody = await parseJsonOrFormBody(c, MAX_VAULT_CREATE_BODY_BYTES);
-    if (!parsedBody.ok) {
-      return c.json({ ok: false, error: 'payload_too_large' }, 413);
-    }
-    const body = parsedBody.body;
-    const rawMode = readStrAny(body, ['mode'], 40).toLowerCase() || 'file_drop';
-    if (!VALID_VAULT_MODES.has(rawMode as DemoVaultLinkMode)) {
-      return c.json(
-        { ok: false, error: 'mode must be file_drop, upload_request, or url_wrapper.' },
-        400,
-      );
-    }
-    const mode = rawMode as DemoVaultLinkMode;
-    const title = readStrAny(body, ['title'], 180);
-    if (title.length < 2) {
-      return c.json({ ok: false, error: 'title must be at least 2 characters.' }, 400);
-    }
-
-    const description = readStrAny(body, ['description'], 400);
-    if (containsDisallowedUrlText(title) || containsDisallowedUrlText(description)) {
-      return c.json(
-        {
-          ok: false,
-          error: 'URLs, links, and email schemes are not permitted in public demo Vault title or description.',
-        },
-        400,
-      );
-    }
-
-    const requiredStrength = readStrength(
-      body,
-      ['requiredStrength', 'required_strength'],
-      mode === 'upload_request' ? 'lite' : 'standard',
-    );
-    const recipientMobile = readStrAny(body, ['recipientMobile', 'recipient_mobile'], 32);
-    const watermarkEnabled = readBoolAny(body, ['watermarkEnabled', 'watermark_enabled'], true);
-    const expiresInHours = clampInt(
-      readNumAny(body, ['expiresInHours', 'expires_in_hours']),
-      1,
-      4,
-      2,
-    );
-    const rawMaxDownloads = readNumAny(body, ['maxDownloads', 'max_downloads']);
-    const maxDownloads = Number.isFinite(rawMaxDownloads)
-      ? clampInt(rawMaxDownloads, 1, 5, mode === 'file_drop' ? 1 : 3)
-      : mode === 'file_drop'
-        ? 1
-        : 3;
-
-    const upstreamPayload: Record<string, unknown> = {
-      mode,
-      title,
-      required_strength: requiredStrength,
-      watermark_enabled: watermarkEnabled,
-      max_downloads: maxDownloads,
-      expires_in_hours: expiresInHours,
-    };
-    if (description) upstreamPayload.description = description;
-    if (recipientMobile) upstreamPayload.recipient_mobile = recipientMobile;
-
-    if (mode === 'url_wrapper') {
-      const targetUrl = readStrAny(body, ['targetUrl', 'target_url'], 500);
-      if (
-        !targetUrl ||
-        !isAllowedDemoTargetUrl(targetUrl, config.hostname, config.allowInsecureLocalCookie)
-      ) {
-        return c.json(
-          {
-            ok: false,
-            error:
-              'Demo url_wrapper links only support allowlisted 23Pass / demo HTTPS destinations.',
-          },
-          400,
-        );
-      }
-      upstreamPayload.target_url = targetUrl;
-    } else if (mode === 'file_drop') {
-      const customBase64 = readStrAny(body, ['fileContentBase64', 'file_content_base64'], 16);
-      if (customBase64) {
-        return c.json(
-          {
-            ok: false,
-            error:
-              'Custom file uploads are disabled on this public demo. Choose one of the synthetic settlement/tax PDF templates instead.',
-          },
-          400,
-        );
-      }
-      const templateId = readStrAny(body, ['templateId', 'template_id'], 64);
-      const template = findDemoVaultPdfTemplate(templateId || undefined);
-      const pdfBytes = generateDemoPortalPdf(template);
-      upstreamPayload.file_name = template.fileName;
-      upstreamPayload.file_mime_type = 'application/pdf';
-      upstreamPayload.file_content_base64 = Buffer.from(pdfBytes).toString('base64');
-    }
-
-    const upstream = await callUpstreamJson<{ link?: DemoVaultLinkDto }>(
-      config.vaultOrigin,
-      '/api/v1/vault/links',
-      config.vaultApiKey,
-      { method: 'POST', body: upstreamPayload },
-    );
-
-    if (!upstream.ok || !upstream.data.link) {
-      return c.json(
-        {
-          ok: false,
-          error: upstream.ok ? 'Upstream 23Vault™ returned an unexpected response.' : upstream.error,
-          details: upstream.ok ? undefined : upstream.details,
-        },
-        (upstream.ok ? 502 : upstream.status) as 400 | 401 | 403 | 404 | 409 | 500 | 502,
-      );
-    }
-
-    const session = getDemoSession(c);
-    const created = upstream.data.link;
-    rememberBounded(session.vaultLinks, created.id, created, MAX_DEMO_VAULT_ITEMS);
-
-    c.header('Cache-Control', 'no-store');
-    return c.json(
-      {
-        ok: true,
-        upstream_endpoint: `POST ${config.vaultOrigin}/api/v1/vault/links`,
-        link: created,
-      },
-      201,
-    );
-  });
-
-  app.get('/api/doc-vault/links/:id', async (c) => {
-    if (!checkDemoProxyRateLimit(c, 'vault_read')) {
-      return c.json({ ok: false, code: 'rate_limited', error: 'Rate limit exceeded.' }, 429);
-    }
-    const session = getExistingDemoSession(c);
-    const id = c.req.param('id').trim();
-    if (!session || !id || !session.vaultLinks.has(id)) {
-      return c.json(
-        {
-          ok: false,
-          code: 'not_found',
-          error: 'Vault link not found in this demo session.',
-        },
-        404,
-      );
-    }
-    if (!config.vaultConfigured) {
-      return c.json(
-        { ok: false, code: 'demo_unconfigured', error: 'Demo Vault API key not configured.' },
-        503,
-      );
-    }
-
-    const eventsPage = parsePositiveInt(
-      c.req.query('events_page') ?? c.req.query('page'),
-      1,
-      1000,
-    );
-    const eventsPageSize = parsePositiveInt(
-      c.req.query('events_page_size') ?? c.req.query('page_size') ?? c.req.query('limit'),
-      25,
-      100,
-    );
-    const actionFilter = (c.req.query('action') ?? c.req.query('event_type') ?? '').trim();
-    const qs = new URLSearchParams({
-      events_page: String(eventsPage),
-      events_page_size: String(eventsPageSize),
-    });
-    if (actionFilter && actionFilter !== 'all') {
-      qs.set('action', actionFilter);
-    }
-
-    const upstream = await callUpstreamJson<{
-      link?: DemoVaultLinkDto;
-      events?: DemoVaultAccessEventDto[];
-      events_pagination?: DemoPaginationMeta;
-      pagination?: DemoPaginationMeta;
-    }>(config.vaultOrigin, `/api/v1/vault/links/${encodeURIComponent(id)}?${qs.toString()}`, config.vaultApiKey);
-
-    if (!upstream.ok || !upstream.data.link) {
-      return c.json(
-        {
-          ok: false,
-          error: upstream.ok ? 'Unable to load Vault audit events.' : upstream.error,
-        },
-        (upstream.ok ? 502 : upstream.status) as 400 | 401 | 403 | 404 | 500 | 502,
-      );
-    }
-
-    rememberBounded(session.vaultLinks, id, upstream.data.link, MAX_DEMO_VAULT_ITEMS);
-    const rawEvents = upstream.data.events ?? [];
-    const upstreamPagination = upstream.data.events_pagination ?? upstream.data.pagination;
-    const eventsPayload = upstreamPagination
-      ? { items: rawEvents, pagination: upstreamPagination }
-      : paginateDemoArray(rawEvents, eventsPage, eventsPageSize);
-    c.header('Cache-Control', 'no-store');
-    return c.json({
-      ok: true,
-      link: upstream.data.link,
-      events: eventsPayload.items,
-      events_pagination: eventsPayload.pagination,
-      pagination: eventsPayload.pagination,
-    });
-  });
-
-  app.post('/api/doc-vault/links/:id/revoke', async (c) => {
-    if (!checkDemoProxyRateLimit(c, 'vault_revoke')) {
-      return c.json({ ok: false, code: 'rate_limited', error: 'Rate limit exceeded.' }, 429);
-    }
-    const session = getExistingDemoSession(c);
-    const id = c.req.param('id').trim();
-    const existing = session?.vaultLinks.get(id);
-    if (!session || !id || !existing) {
-      return c.json(
-        {
-          ok: false,
-          code: 'not_found',
-          error: 'Vault link not found in this demo session.',
-        },
-        404,
-      );
-    }
-    if (!config.vaultConfigured) {
-      return c.json(
-        { ok: false, code: 'demo_unconfigured', error: 'Demo Vault API key not configured.' },
-        503,
-      );
-    }
-
-    const upstream = await callUpstreamJson<{ revoked?: boolean }>(
-      config.vaultOrigin,
-      `/api/v1/vault/links/${encodeURIComponent(id)}/revoke`,
-      config.vaultApiKey,
-      { method: 'POST' },
-    );
-
-    if (!upstream.ok) {
-      return c.json(
-        { ok: false, error: upstream.error },
-        upstream.status as 400 | 401 | 403 | 404 | 409 | 500 | 502,
-      );
-    }
-
-    const updated: DemoVaultLinkDto = {
-      ...existing,
-      status: 'revoked',
-      updated_at: new Date().toISOString(),
-    };
-    rememberBounded(session.vaultLinks, id, updated, MAX_DEMO_VAULT_ITEMS);
-
-    c.header('Cache-Control', 'no-store');
-    return c.json({ ok: true, revoked: true, link: updated });
-  });
-
-  app.get('/api/doc-vault/links/:id/uploads/:eventId/download', async (c) => {
-    if (!checkDemoProxyRateLimit(c, 'vault_download')) {
-      return c.json({ ok: false, code: 'rate_limited', error: 'Rate limit exceeded.' }, 429);
-    }
-    const session = getExistingDemoSession(c);
-    const id = c.req.param('id').trim();
-    const eventId = c.req.param('eventId').trim();
-    if (!session || !id || !session.vaultLinks.has(id)) {
-      return c.json(
-        { ok: false, code: 'not_found', error: 'Vault link not found in this demo session.' },
-        404,
-      );
-    }
-    if (!/^[a-zA-Z0-9_-]{3,80}$/.test(eventId)) {
-      return c.json({ ok: false, error: 'Invalid upload event identifier.' }, 400);
-    }
-    if (!config.vaultConfigured) {
-      return c.json(
-        { ok: false, code: 'demo_unconfigured', error: 'Demo Vault API key not configured.' },
-        503,
-      );
-    }
-
-    const fetchFn = config.fetchImpl ?? fetch;
-    try {
-      const upstreamRes = await fetchFn(
-        `${config.vaultOrigin.replace(/\/+$/, '')}/api/v1/vault/links/${encodeURIComponent(id)}/uploads/${encodeURIComponent(eventId)}/download`,
-        {
-          method: 'GET',
-          headers: { Authorization: `Bearer ${config.vaultApiKey}` },
-          redirect: 'manual',
-          signal: AbortSignal.timeout(30_000),
-        },
-      );
-      if (!upstreamRes.ok) {
-        const errBody = (await upstreamRes.json().catch(() => null)) as { error?: string } | null;
-        return c.json(
-          {
-            ok: false,
-            error:
-              upstreamRes.status >= 500
-                ? 'Unable to download Vault upload. Please retry shortly.'
-                : (errBody?.error ?? `Download failed (HTTP ${upstreamRes.status}).`),
-          },
-          upstreamRes.status as 400 | 401 | 403 | 404 | 410 | 500 | 502,
-        );
-      }
-      const headers = new Headers();
-      // Force opaque binary download + sandboxed CSP to prevent inline execution of untrusted uploads
-      headers.set('Content-Type', 'application/octet-stream');
-      headers.set(
-        'Content-Disposition',
-        sanitizeAttachmentDisposition(upstreamRes.headers.get('Content-Disposition')),
-      );
-      headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
-      headers.set('Cache-Control', 'no-store');
-      headers.set('X-Content-Type-Options', 'nosniff');
-      headers.set('X-Frame-Options', 'DENY');
-      headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-      if (isHttpsContext(c)) {
-        headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-      }
-      const contentLen = upstreamRes.headers.get('Content-Length');
-      if (contentLen) headers.set('Content-Length', contentLen);
-      const sha = upstreamRes.headers.get('X-23Pass-File-SHA256');
-      if (sha) headers.set('X-23Pass-File-SHA256', sha);
-      if (upstreamRes.body) {
-        return new Response(upstreamRes.body, { status: 200, headers });
-      }
-      const bytes = await upstreamRes.arrayBuffer();
-      return new Response(bytes, { status: 200, headers });
-    } catch {
-      return c.json(
-        {
-          ok: false,
-          error: 'Unable to stream Vault upload. Please retry shortly.',
-        },
-        502,
-      );
-    }
-  });
-
   // Sanitized status endpoint (strictly excludes secretKey, cookieSecret, revision, startedAtIso, and geo_token)
   app.get('/api/demo/status', async (c) => {
     const pass23 = c.get('pass23') ?? null;
@@ -2974,13 +2127,9 @@ export function createDemoPortalApp(config: DemoPortalConfig): DemoPortalAppInst
       hostname: config.hostname,
       auth_origin: config.authOrigin,
       identity_origin: config.identityOrigin,
-      verify_origin: config.verifyOrigin,
-      vault_origin: config.vaultOrigin,
       site_key: config.siteKey || null,
       configured: config.isConfigured,
       identity_configured: config.identityConfigured,
-      verify_configured: config.verifyConfigured,
-      vault_configured: config.vaultConfigured,
       runtime: {
         serviceName: config.runtime.serviceName,
         region: config.runtime.region,

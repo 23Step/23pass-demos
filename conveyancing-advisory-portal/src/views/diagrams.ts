@@ -3,19 +3,17 @@ import { escapeHtml } from './layout.js';
 export interface PortalDiagramOptions {
   hostname: string;
   authOrigin: string;
-  verifyOrigin: string;
-  vaultOrigin: string;
+  identityOrigin: string;
 }
 
 /**
  * Pure inline SVG onboarding architecture diagram for Harbour Conveyancing & Advisory
- * (`@23pass/node` Route Guard + `/sdk.js` Action Guard + 23Pass Identity + 23Verify + 23Vault).
+ * (`@23pass/node` Route Guard + `/sdk.js` Action Guard + 23Pass Identity).
  * Zero external scripts, strict-CSP safe, fully responsive via viewBox.
  */
 export function renderPortalArchitectureDiagram(opts: PortalDiagramOptions): string {
   const authHost = escapeHtml(opts.authOrigin.replace(/^https?:\/\//, ''));
-  const verifyHost = escapeHtml(opts.verifyOrigin.replace(/^https?:\/\//, ''));
-  const vaultHost = escapeHtml(opts.vaultOrigin.replace(/^https?:\/\//, ''));
+  const identityHost = escapeHtml(opts.identityOrigin.replace(/^https?:\/\//, ''));
   const appHost = escapeHtml(opts.hostname);
 
   return `
@@ -23,14 +21,14 @@ export function renderPortalArchitectureDiagram(opts: PortalDiagramOptions): str
     <div class="scb-card-head">
       <div>
         <span class="scb-badge scb-badge-blue">DEVELOPER ONBOARDING · HOW IT WORKS</span>
-        <h2 id="scb-arch-heading" style="margin-top:6px;">In-App SDK Architecture (Route Guard + Action Guard + Identity + Verify &amp; Vault)</h2>
-        <p style="margin:0;">How <code>${appHost}</code> protects client portals and settlement routes in &lt;0.1 ms locally and calls 23Pass only for one-time verification, single-use action checks, or Identity/Verify/Vault APIs.</p>
+        <h2 id="scb-arch-heading" style="margin-top:6px;">In-App SDK Architecture (Route Guard + Action Guard + 23Pass Identity)</h2>
+        <p style="margin:0;">How <code>${appHost}</code> protects client portals and settlement routes in &lt;0.1 ms locally and calls 23Pass only for one-time verification, single-use action checks, or 23Pass Identity API sessions.</p>
       </div>
       <a class="scb-btn scb-btn-sm scb-btn-outline" href="/setup">View Code &amp; Policy Blueprint →</a>
     </div>
 
     <div class="scb-diagram-wrap">
-      <svg class="scb-diagram-svg" viewBox="0 0 960 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architecture diagram showing Client Browser sending HTTPS requests to Your App running @23pass/node Route Guard middleware for sub-0.1 millisecond offline cookie and AU domestic fast-path checks, calling auth.23pass.com only on challenge or step-up, and calling 23verify.com.au and 23vault.com.au for caller/BSB anti-BEC checks and encrypted settlement document drops.">
+      <svg class="scb-diagram-svg" viewBox="0 0 960 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architecture diagram showing Client Browser sending HTTPS requests to Your App running @23pass/node Route Guard middleware for sub-0.1 millisecond offline cookie and AU domestic fast-path checks, calling auth.23pass.com on challenge or step-up, and calling app.23pass.com.au for 23Pass Identity ARNECC VOI sessions.">
         <defs>
           <marker id="portal-arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M1 1.5 L8.5 5 L1 8.5 z" fill="#475569" />
@@ -96,26 +94,24 @@ export function renderPortalArchitectureDiagram(opts: PortalDiagramOptions): str
         <text x="284" y="218" fill="#0b2239" font-size="12.5" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">2. Client Portal Routes &amp; Practice APIs</text>
         <text x="284" y="238" fill="#334155" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Matters · Tax · PEXA Trust · FIRB · Staff Email Lock</text>
         <text x="284" y="256" fill="#334155" font-size="11" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• Action Guard: verifyPass23Token() (atomic single-use jti)</text>
-        <text x="284" y="274" fill="#334155" font-size="11" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• Identity &amp; 23Verify: ARNECC VOI, caller &amp; BSB anti-BEC</text>
-        <text x="284" y="292" fill="#334155" font-size="11" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• 23Vault: watermarked settlement PDFs &amp; tax intake</text>
+        <text x="284" y="274" fill="#334155" font-size="11" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• 23Pass Identity: ARNECC VOI, Global Passports &amp; Age 18+</text>
+        <text x="284" y="292" fill="#334155" font-size="11" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• Scope-gated zero-ID-storage verification reports</text>
 
         <!-- Column 3 Boxes: 23Pass Services -->
-        <rect x="728" y="42" width="202" height="114" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="1.5" />
+        <rect x="728" y="42" width="202" height="134" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="1.5" />
         <text x="740" y="63" fill="#c2410c" font-size="12" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${authHost}</text>
-        <text x="740" y="81" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• Hosted VOI, Passports &amp; Passkey</text>
-        <text x="740" y="98" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• GET /api/v1/policy (60s ETag)</text>
-        <text x="740" y="115" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• POST /api/v1/verify (jti check)</text>
-        <text x="740" y="132" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• ML-DSA-87 JWKS public keys</text>
+        <text x="740" y="83" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• Hosted VOI, Passports &amp; Passkey</text>
+        <text x="740" y="102" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• GET /api/v1/policy (60s ETag)</text>
+        <text x="740" y="121" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• POST /api/v1/verify (jti check)</text>
+        <text x="740" y="140" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• ML-DSA-87 JWKS public keys</text>
+        <text x="740" y="159" fill="#64748b" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Bearer sk_live_...</text>
 
-        <rect x="728" y="170" width="202" height="58" rx="10" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.3" />
-        <text x="740" y="191" fill="#1d4ed8" font-size="11.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${verifyHost}</text>
-        <text x="740" y="208" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">POST /api/v1/requests</text>
-        <text x="740" y="221" fill="#64748b" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Bearer sk_verify_...</text>
-
-        <rect x="728" y="242" width="202" height="60" rx="10" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.3" />
-        <text x="740" y="263" fill="#1d4ed8" font-size="11.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${vaultHost}</text>
-        <text x="740" y="280" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">POST /api/v1/vault/links</text>
-        <text x="740" y="294" fill="#64748b" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Bearer sk_vault_...</text>
+        <rect x="728" y="196" width="202" height="106" rx="10" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.4" />
+        <text x="740" y="218" fill="#1d4ed8" font-size="11.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${identityHost}</text>
+        <text x="740" y="238" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• POST /api/v1/identity/sessions</text>
+        <text x="740" y="256" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• ARNECC VOI, FIRB &amp; Zero-DOB 18+</text>
+        <text x="740" y="274" fill="#334155" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">• Signed webhooks &amp; APP 9 redact</text>
+        <text x="740" y="292" fill="#64748b" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Bearer sk_live_...</text>
 
         <!-- Cross-Column Arrows: Browser <-> Your App -->
         <line x1="190" y1="84" x2="268" y2="84" stroke="#475569" stroke-width="1.9" marker-end="url(#portal-arr-slate)" />
@@ -131,14 +127,11 @@ export function renderPortalArchitectureDiagram(opts: PortalDiagramOptions): str
         <line x1="634" y1="74" x2="726" y2="74" stroke="#1d4ed8" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#portal-arr-blue)" marker-start="url(#portal-arr-blue)" />
         <text x="680" y="67" text-anchor="middle" fill="#1d4ed8" font-size="9" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">60s Sync</text>
 
-        <line x1="634" y1="122" x2="726" y2="122" stroke="#ea580c" stroke-width="1.8" marker-end="url(#portal-arr-orange)" marker-start="url(#portal-arr-orange)" />
-        <text x="680" y="115" text-anchor="middle" fill="#c2410c" font-size="9" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">Verify / jti</text>
+        <line x1="634" y1="126" x2="726" y2="126" stroke="#ea580c" stroke-width="1.8" marker-end="url(#portal-arr-orange)" marker-start="url(#portal-arr-orange)" />
+        <text x="680" y="119" text-anchor="middle" fill="#c2410c" font-size="9" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">Verify / jti</text>
 
-        <line x1="634" y1="210" x2="726" y2="199" stroke="#1d4ed8" stroke-width="1.7" marker-end="url(#portal-arr-blue)" />
-        <text x="680" y="196" text-anchor="middle" fill="#1d4ed8" font-size="9" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">sk_verify</text>
-
-        <line x1="634" y1="272" x2="726" y2="272" stroke="#1d4ed8" stroke-width="1.7" marker-end="url(#portal-arr-blue)" />
-        <text x="680" y="265" text-anchor="middle" fill="#1d4ed8" font-size="9" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">sk_vault</text>
+        <line x1="634" y1="248" x2="726" y2="248" stroke="#1d4ed8" stroke-width="1.7" marker-end="url(#portal-arr-blue)" />
+        <text x="680" y="241" text-anchor="middle" fill="#1d4ed8" font-size="9" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">Identity API</text>
 
         <!-- Legend Bar -->
         <g font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="10.5" fill="#475569">
@@ -149,7 +142,7 @@ export function renderPortalArchitectureDiagram(opts: PortalDiagramOptions): str
           <text x="346" y="344">Challenge / Step-Up (one-time redirect to 23Pass)</text>
 
           <line x1="636" y1="340" x2="660" y2="340" stroke="#1d4ed8" stroke-width="2" />
-          <text x="666" y="344">Scoped Server API (Policy · Identity · Verify · Vault)</text>
+          <text x="666" y="344">Scoped Server API (Policy · Action Guard · Identity)</text>
         </g>
       </svg>
     </div>
@@ -157,7 +150,7 @@ export function renderPortalArchitectureDiagram(opts: PortalDiagramOptions): str
     <div class="scb-diagram-notes">
       <div class="scb-diagram-note">
         <strong>Built for real AU professional portals</strong>
-        <span>Conveyancing, legal, accounting, and mortgage portals get bank-grade identity, anti-BEC BSB checks, and zero-ID-storage document drops without an internal security team.</span>
+        <span>Conveyancing, legal, accounting, and mortgage portals get bank-grade identity, FIRB passport onboarding, and zero-ID-storage verification without an internal security team.</span>
       </div>
       <div class="scb-diagram-note">
         <strong>Why it stays fast (&lt;0.1 ms)</strong>

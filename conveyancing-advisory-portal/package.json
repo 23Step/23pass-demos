@@ -2,7 +2,7 @@
   "name": "@23pass/demo-conveyancing-advisory",
   "version": "1.0.0",
   "private": true,
-  "description": "Harbour Conveyancing & Advisory — Live Australian Conveyancing, Legal & Accounting portal demonstrating 23Pass Route Guard (@23pass/node), Action Guard (/sdk.js), 23Pass Identity, Biometric Passports, Email Domain Locks, 23Verify, and 23Vault",
+  "description": "Harbour Conveyancing & Advisory — Live Australian Conveyancing, Legal & Accounting portal demonstrating 23Pass Route Guard (@23pass/node), Action Guard (/sdk.js), 23Pass Identity, Biometric Passports, and Email Domain Locks",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"

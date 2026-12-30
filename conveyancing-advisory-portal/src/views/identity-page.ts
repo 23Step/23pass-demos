@@ -1,5 +1,5 @@
 import type { DemoPortalConfig } from '../config.js';
-import type { DemoIdentitySessionDto } from '../verify-vault-types.js';
+import type { DemoIdentitySessionDto } from '../identity-types.js';
 import { escapeHtml } from './layout.js';
 import type { PageContext } from './pages.js';
 

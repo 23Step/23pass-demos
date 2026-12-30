@@ -12,8 +12,6 @@ Source code for **[try23pass.com.au](https://try23pass.com.au)** — a synthetic
   - `GET /email-locked/portal` — `@23pass.com.au` Email Domain Lock for Practitioners & Partners
 - **Action Guard (`/sdk.js` + `verifyPass23Token()`)** at `/actions`: Drop-in matter enquiry widget with live replay-attack test, high-value deposit release (`standard`), Scam-Safe settlement payee onboarding (`standard`), and client authority controls (`lite`).
 - **23Pass Identity (`POST /api/v1/identity/sessions`)** at `/identity`: ARNECC VOI, FIRB Biometric Passports, Zero-DOB Age 18+, Strong 3FA, and Email-Locked verification sessions.
-- **23Verify™ (`POST /api/v1/requests`)** at `/verify-desk`: Zero-SMS-link caller anti-vishing codes, live APRA ADI vs non-ADI BEC mule BSB screening, and signed compliance receipts.
-- **23Vault™ (`POST /api/v1/vault/links`)** at `/doc-vault`: Burn-after-1 watermarked settlement PDF drops, client tax/payslip reverse-drop intake, and identity-gated data room URL wrappers.
 - **Live API Lab** at `/api-lab`: Interactive tests for JSON `401`, `block_403`, `bypass_paths`, and percent-encoded path canonicalization.
 
 ## Run Locally

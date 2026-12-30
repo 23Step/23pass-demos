@@ -38,8 +38,6 @@ export interface DemoPortalConfig {
   siteKey: string;
   secretKey: string;
   identityApiKey: string;
-  verifyApiKey: string;
-  vaultApiKey: string;
   cookieSecret?: string;
   trustedGeoProvider: TrustedGeoProvider;
   trustForwardedHost: boolean;
@@ -47,8 +45,6 @@ export interface DemoPortalConfig {
   policySyncIntervalMs: number;
   isConfigured: boolean;
   identityConfigured: boolean;
-  verifyConfigured: boolean;
-  vaultConfigured: boolean;
   enforceOriginSecret?: boolean;
   originSharedSecret?: string;
   runtime: {
@@ -312,8 +308,6 @@ export function loadDemoPortalConfig(
   const siteKey = (env.PASS23_SITE_KEY ?? '').trim();
   const secretKey = (env.PASS23_SECRET_KEY ?? '').trim();
   const identityApiKey = (env.PASS23_IDENTITY_API_KEY ?? '').trim() || secretKey;
-  const verifyApiKey = (env.PASS23_VERIFY_API_KEY ?? '').trim();
-  const vaultApiKey = (env.PASS23_VAULT_API_KEY ?? '').trim();
   const cookieSecret = (env.PASS23_COOKIE_SECRET ?? '').trim() || undefined;
 
   const rawGeoProvider = (env.PASS23_TRUSTED_GEO_PROVIDER ?? 'auto').trim().toLowerCase();
@@ -348,8 +342,6 @@ export function loadDemoPortalConfig(
     siteKey,
     secretKey,
     identityApiKey,
-    verifyApiKey,
-    vaultApiKey,
     cookieSecret,
     trustedGeoProvider,
     trustForwardedHost,
@@ -357,8 +349,6 @@ export function loadDemoPortalConfig(
     policySyncIntervalMs,
     isConfigured: Boolean(siteKey && secretKey),
     identityConfigured: Boolean(identityApiKey),
-    verifyConfigured: Boolean(verifyApiKey),
-    vaultConfigured: Boolean(vaultApiKey),
     ...(env.PASS23_ENFORCE_ORIGIN_SECRET !== undefined
       ? { enforceOriginSecret: parseBool(env.PASS23_ENFORCE_ORIGIN_SECRET, false) }
       : {}),
