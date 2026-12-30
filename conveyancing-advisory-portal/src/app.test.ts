@@ -593,8 +593,12 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.match(identityHtml, /allowed_document_types/);
     assert.match(identityHtml, /identity:name_display/);
     assert.match(identityHtml, /identity:au_document_dvs/);
-    assert.match(identityHtml, /Data Minimization &amp; Disclosure Spectrum/);
+    assert.match(identityHtml, /Data Minimization &amp; Privacy Firewall Pipeline/);
+    assert.match(identityHtml, /scb-pipe-grid/);
+    assert.match(identityHtml, /data-pipe-gate="zero"/);
     assert.match(identityHtml, /data-ps-level="0"/);
+    assert.match(identityHtml, /id="scb-adv-toggle"[^>]*aria-expanded="false"/);
+    assert.match(identityHtml, /id="scb-adv-body"[^>]*hidden/);
     assert.match(identityHtml, /Verified Privately Inside 23Pass/);
     assert.match(identityHtml, /Disclosed to Your App/);
     assert.match(identityHtml, /id="scb-id-copy-json"/);
