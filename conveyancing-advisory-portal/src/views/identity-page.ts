@@ -903,42 +903,24 @@ export function renderIdentityPage(
         </div>
       </section>
 
-      <!-- 3. Balanced Bottom Strip: Exact Upstream API Payload & Launch Panel -->
-      <section class="scb-card">
-        <div class="scb-ps-launch-grid">
-          <div style="min-width:0;">
-            <div class="scb-card-head" style="margin-bottom:8px;">
-              <div>
-                <h2>2. Exact Upstream API Payload Preview</h2>
-                <p style="margin-bottom:0;">Live JSON sent to <code>POST ${escapeHtml(config.identityOrigin)}/api/v1/identity/sessions</code>.</p>
-              </div>
-              <button type="button" id="scb-id-copy-json" class="scb-btn scb-btn-sm scb-btn-outline">Copy JSON</button>
-            </div>
-            <pre id="scb-id-payload-preview" class="scb-pre" style="margin-top:0;max-height:300px;">{}</pre>
-            <div class="scb-ps-guarantees">
-              <div class="scb-ps-guarantee">
-                <strong>Zero Surprise Leakage</strong>
-                Default sessions omit <code>doc_type</code>, <code>issuing_country</code>, <code>nationality</code>, <code>id_expiry_date</code>, IP country &amp; VPN flags.
-              </div>
-              <div class="scb-ps-guarantee">
-                <strong>Transparent User Consent</strong>
-                Every requested scope is shown explicitly on the 23Pass confirmation screen before sharing.
-              </div>
-              <div class="scb-ps-guarantee">
-                <strong>Separated Country Controls</strong>
-                Filter accepted IDs independently from physical IP location so travellers pass unless geofenced.
-              </div>
-              <div class="scb-ps-guarantee">
-                <strong>Instant Redaction</strong>
-                Click <code>Redact Claims</code> on any verified session below to scrub ephemeral claims on demand.
-              </div>
-            </div>
+      <!-- 2. Unified Input (Left) <-> Live Session & Output (Right) Workspace (Layout #1) -->
+      <section class="scb-card" id="identity-io-workspace">
+        <div class="scb-card-head" style="margin-bottom:14px;">
+          <div>
+            <h2>2. Create Session (Input) &amp; Verification Report (Output)</h2>
+            <p style="margin-bottom:0;">
+              Left panel shows the exact <strong>Input</strong> sent to <code>POST ${escapeHtml(config.identityOrigin)}/api/v1/identity/sessions</code>.
+              Right panel keeps <strong>Create</strong>, <strong>Open Hosted Flow</strong>, <strong>Redact Claims</strong>, and the returned <strong>Output</strong> together in one place.
+            </p>
           </div>
+        </div>
 
-          <div class="scb-ps-launch-panel">
-            <div>
-              <h3 style="margin-bottom:4px;">Launch Live Hosted Session</h3>
-              <p class="scb-submeta" style="margin:0;">Attach a matter reference and expiry window, then launch directly against <code>${escapeHtml(config.authOrigin)}</code>.</p>
+        <div class="scb-io-workspace">
+          <!-- LEFT PANEL: STRICTLY INPUT -->
+          <div class="scb-io-panel scb-io-panel-input">
+            <div class="scb-io-head">
+              <span class="scb-io-pill scb-io-pill-input">Input · POST Request</span>
+              <span class="scb-submeta">Live payload for <code>${escapeHtml(config.identityOrigin)}</code></span>
             </div>
 
             <div class="scb-field-row">
@@ -960,39 +942,106 @@ export function renderIdentityPage(
               <strong>Strict Zero-Metadata Posture:</strong> Only verified Yes/No assertion is returned. Document type, expiry, issuing country, and IP geolocation remain withheld.
             </div>
 
-            <button type="submit" id="scb-id-submit" class="scb-btn scb-btn-primary" style="width:100%;padding:12px 16px;font-size:14px;">
-              Create Live 23Pass Identity Session →
-            </button>
-            <span class="scb-submeta" style="text-align:center;">
-              Returns hosted <code>auth.23pass.com/id/ids_…</code> URL &amp; redirects back here on completion.
-            </span>
+            <div class="scb-io-code-wrap">
+              <div class="scb-io-code-bar">
+                <div class="scb-io-code-bar-left">
+                  <span class="scb-io-code-method">POST</span>
+                  <span class="scb-io-code-bar-path">/api/v1/identity/sessions</span>
+                </div>
+                <button type="button" id="scb-id-copy-json" class="scb-io-code-copy">Copy Input JSON</button>
+              </div>
+              <pre id="scb-id-payload-preview" class="scb-pre">{}</pre>
+            </div>
+          </div>
+
+          <!-- RIGHT PANEL: IN-PLACE LAUNCH CONTROLS & RETURNED OUTPUT -->
+          <div id="scb-io-output-panel" class="scb-io-panel scb-io-panel-output">
+            <div class="scb-io-head">
+              <span id="scb-io-output-pill" class="scb-io-pill scb-io-pill-output">Output · Waiting</span>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <span id="scb-io-status-badge" class="scb-badge scb-badge-slate">NOT CREATED</span>
+                <span id="scb-id-poll-badge" class="scb-badge scb-badge-slate">Auto-refresh ready</span>
+              </div>
+            </div>
+
+            <!-- UNIFIED ACTION BOX: Create + Open Hosted Flow + Refresh + Cancel + Redact stay 12px apart -->
+            <div id="scb-io-action-box" class="scb-io-action-box">
+              <div id="scb-io-active-controls"></div>
+              <button type="submit" id="scb-id-submit" class="scb-btn scb-btn-primary" style="width:100%;padding:11px 16px;font-size:13.5px;">
+                Create Live 23Pass Identity Session →
+              </button>
+              <span id="scb-io-submit-hint" class="scb-submeta" style="text-align:center;">
+                Issues a hosted <code>${escapeHtml(config.authOrigin)}/id/ids_…</code> link — launch button &amp; output report appear right here.
+              </span>
+            </div>
+
+            <div id="scb-id-receipt" class="scb-receipt" style="margin-top:0;"></div>
+
+            <!-- STRUCTURED OUTPUT / RAW JSON VIEWER -->
+            <div style="display:flex;flex-direction:column;gap:8px;flex:1;">
+              <div class="scb-io-head">
+                <strong style="font-size:12.5px;color:var(--navy);">Returned Output</strong>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <div class="scb-io-segmented" role="group" aria-label="Output format">
+                    <button type="button" class="scb-io-seg-btn is-active" data-io-out-view="summary">Summary</button>
+                    <button type="button" class="scb-io-seg-btn" data-io-out-view="json">Raw JSON</button>
+                  </div>
+                  <button type="button" id="scb-io-copy-output" class="scb-btn scb-btn-sm scb-btn-outline" disabled>Copy Output</button>
+                </div>
+              </div>
+              <div id="scb-io-output-body">
+                <div class="scb-io-output-card is-empty">
+                  <strong style="font-size:13px;color:var(--navy);">No Verification Output Yet</strong>
+                  <span class="scb-submeta">
+                    Click <strong>Create Live 23Pass Identity Session →</strong> above. Your hosted flow button, live status, Zero-Metadata proof, and signed <code>identity.verification_report</code> JSON will appear directly here.
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div id="scb-id-receipt" class="scb-receipt"></div>
+        <!-- Privacy Guarantees neatly beneath BOTH columns (never between actions) -->
+        <div class="scb-io-guarantees-strip">
+          <div class="scb-ps-guarantee">
+            <strong>Zero Surprise Leakage</strong>
+            Default sessions omit <code>doc_type</code>, <code>issuing_country</code>, <code>nationality</code>, <code>id_expiry_date</code>, IP country &amp; VPN flags.
+          </div>
+          <div class="scb-ps-guarantee">
+            <strong>Transparent User Consent</strong>
+            Every requested scope is shown explicitly on the 23Pass confirmation screen before sharing.
+          </div>
+          <div class="scb-ps-guarantee">
+            <strong>Separated Country Controls</strong>
+            Filter accepted IDs independently from physical IP location so travellers pass unless geofenced.
+          </div>
+          <div class="scb-ps-guarantee">
+            <strong>Instant Redaction</strong>
+            Click <code>Redact Claims</code> on any verified session to scrub ephemeral claims on demand.
+          </div>
+        </div>
       </section>
     </form>
 
     <section class="scb-card" id="identity-feed">
       <div class="scb-card-head">
         <div>
-          <h2>Live 23Pass Identity Sessions (This Demo Session)</h2>
+          <h2>Session History (This Demo Session)</h2>
           <p style="margin-bottom:0;">
-            Open any generated hosted URL to complete verification on <code>${escapeHtml(config.authOrigin)}</code>. Status and structured Verification Reports refresh automatically.
+            Every created session appears here. Click any session to inspect its controls and structured Verification Report in the <strong>Output</strong> panel above.
           </p>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <span id="scb-id-poll-badge" class="scb-badge scb-badge-slate">Session scoped · Auto-refresh ready</span>
-          <button type="button" id="scb-id-refresh-all" class="scb-btn scb-btn-sm scb-btn-outline">Refresh Statuses</button>
+          <button type="button" id="scb-id-refresh-all" class="scb-btn scb-btn-sm scb-btn-outline">Refresh All</button>
         </div>
       </div>
 
-      <div id="scb-identity-sessions-list" style="display:flex;flex-direction:column;gap:12px;">
+      <div id="scb-identity-sessions-list" style="display:flex;flex-direction:column;gap:10px;">
         ${
           initialSessions.length === 0
-            ? `<p class="scb-submeta" style="margin:8px 0;">No 23Pass Identity sessions created yet in this browser session. Use a preset above to create a live session.</p>`
+            ? `<p class="scb-submeta" style="margin:6px 0;">No 23Pass Identity sessions created yet in this browser session. Create one above to start.</p>`
             : initialSessions
-                .map((sess) => {
+                .map((sess, idx) => {
                   const safeUrl = safeHttpsLink(sess.url, config.allowInsecureLocalCookie);
                   const opts = sess.options;
                   const countries = Array.isArray(opts?.allowed_countries)
@@ -1004,8 +1053,8 @@ export function renderIdentityPage(
                       ? `Biometric + ${sess.required_strength.toUpperCase()}`
                       : sess.required_strength.toUpperCase();
                   return `
-                  <article class="scb-feed-item ${sess.status === 'verified' ? 'scb-feed-item-verified' : ''}">
-                    <div class="scb-card-head" style="margin-bottom:8px;">
+                  <article class="scb-feed-item ${sess.status === 'verified' ? 'scb-feed-item-verified' : ''}${idx === 0 ? ' is-selected' : ''}">
+                    <div class="scb-card-head" style="margin-bottom:6px;">
                       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                         <span class="scb-code-pill">${escapeHtml(sess.id)}</span>
                         <span class="scb-badge scb-badge-${statusTone(sess.status)}">${escapeHtml(sess.status.toUpperCase())}</span>
@@ -1013,7 +1062,8 @@ export function renderIdentityPage(
                         <span class="scb-badge scb-badge-slate">IDs: ${escapeHtml(countries)}</span>
                       </div>
                       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                        ${safeUrl !== '#' ? `<a class="scb-btn scb-btn-sm scb-btn-primary" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">Open Hosted Flow ↗</a>` : ''}
+                        <button type="button" class="scb-btn scb-btn-sm scb-btn-outline" data-id-select="${escapeHtml(sess.id)}">${idx === 0 ? 'Viewing Above ↑' : 'Inspect Output ↑'}</button>
+                        ${safeUrl !== '#' && sess.status === 'requires_input' ? `<a class="scb-btn scb-btn-sm scb-btn-outline" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ''}
                         <button type="button" class="scb-btn scb-btn-sm scb-btn-outline" data-id-refresh="${escapeHtml(sess.id)}">Refresh</button>
                       </div>
                     </div>
@@ -1078,6 +1128,17 @@ export function renderIdentityPageScript(
       var feedEl = document.getElementById('scb-identity-sessions-list');
       var pollBadge = document.getElementById('scb-id-poll-badge');
       var refreshAllBtn = document.getElementById('scb-id-refresh-all');
+      var ioOutputPanelEl = document.getElementById('scb-io-output-panel');
+      var ioOutputPillEl = document.getElementById('scb-io-output-pill');
+      var ioStatusBadgeEl = document.getElementById('scb-io-status-badge');
+      var ioActionBoxEl = document.getElementById('scb-io-action-box');
+      var ioActiveControlsEl = document.getElementById('scb-io-active-controls');
+      var ioSubmitHintEl = document.getElementById('scb-io-submit-hint');
+      var ioOutputBodyEl = document.getElementById('scb-io-output-body');
+      var ioCopyOutputBtn = document.getElementById('scb-io-copy-output');
+      var ioOutViewBtns = Array.prototype.slice.call(document.querySelectorAll('[data-io-out-view]'));
+      var selectedSessionId = CFG.returnedSessionId || (sessions[0] && sessions[0].id) || null;
+      var outputViewMode = 'summary';
 
       var typeEl = document.getElementById('id-type');
       var modeEl = document.getElementById('id-mode');
@@ -1538,7 +1599,7 @@ export function renderIdentityPageScript(
         }
       }
 
-      function upsertSession(sess) {
+      function upsertSession(sess, selectIt) {
         if (!sess || !sess.id) return;
         var idx = -1;
         for (var i = 0; i < sessions.length; i++) {
@@ -1549,17 +1610,257 @@ export function renderIdentityPageScript(
         } else {
           sessions.unshift(sess);
         }
+        if (selectIt || !selectedSessionId) {
+          selectedSessionId = sess.id;
+        }
+      }
+
+      function getActiveSession() {
+        if (!sessions.length) return null;
+        if (selectedSessionId) {
+          for (var i = 0; i < sessions.length; i++) {
+            if (sessions[i].id === selectedSessionId) return sessions[i];
+          }
+        }
+        selectedSessionId = sessions[0].id;
+        return sessions[0];
+      }
+
+      function sessionOutputJson(sess) {
+        if (!sess) return '';
+        if (sess.last_verification_report) {
+          return JSON.stringify(sess.last_verification_report, null, 2);
+        }
+        return JSON.stringify(sess, null, 2);
+      }
+
+      function syncPollBadge() {
+        if (!pollBadge) return;
+        var pending = sessions.filter(function (s) {
+          return s.status === 'requires_input' || s.status === 'processing';
+        });
+        if (!sessions.length) {
+          pollBadge.className = 'scb-badge scb-badge-slate';
+          pollBadge.textContent = 'Auto-refresh ready';
+        } else if (pending.length > 0) {
+          pollBadge.className = 'scb-badge scb-badge-amber';
+          pollBadge.textContent = 'Live polling ' + pending.length + ' active…';
+        } else {
+          pollBadge.className = 'scb-badge scb-badge-green';
+          pollBadge.textContent = 'All sessions settled';
+        }
+      }
+
+      function renderOutputPanel() {
+        syncPollBadge();
+        var active = getActiveSession();
+        for (var vi = 0; vi < ioOutViewBtns.length; vi++) {
+          var isOn = ioOutViewBtns[vi].getAttribute('data-io-out-view') === outputViewMode;
+          ioOutViewBtns[vi].classList.toggle('is-active', isOn);
+        }
+        if (ioCopyOutputBtn) {
+          ioCopyOutputBtn.disabled = !active;
+        }
+
+        // Empty state — no sessions created yet
+        if (!active) {
+          if (ioOutputPanelEl) ioOutputPanelEl.className = 'scb-io-panel scb-io-panel-output';
+          if (ioOutputPillEl) {
+            ioOutputPillEl.className = 'scb-io-pill scb-io-pill-output';
+            ioOutputPillEl.textContent = 'Output · Waiting';
+          }
+          if (ioStatusBadgeEl) {
+            ioStatusBadgeEl.className = 'scb-badge scb-badge-slate';
+            ioStatusBadgeEl.textContent = 'NOT CREATED';
+          }
+          if (ioActionBoxEl) ioActionBoxEl.className = 'scb-io-action-box';
+          if (ioActiveControlsEl) ioActiveControlsEl.innerHTML = '';
+          if (submitBtn && !submitBtn.disabled) {
+            submitBtn.className = 'scb-btn scb-btn-primary';
+            submitBtn.textContent = 'Create Live 23Pass Identity Session →';
+          }
+          if (ioSubmitHintEl) ioSubmitHintEl.style.display = '';
+          if (ioOutputBodyEl) {
+            ioOutputBodyEl.innerHTML =
+              '<div class="scb-io-output-card is-empty">' +
+                '<strong style="font-size:13px;color:var(--navy);">No Verification Output Yet</strong>' +
+                '<span class="scb-submeta">Click <strong>Create Live 23Pass Identity Session →</strong> above. Your hosted flow button, live status, Zero-Metadata proof, and signed <code>identity.verification_report</code> JSON will appear directly here.</span>' +
+              '</div>';
+          }
+          return;
+        }
+
+        var isPending = active.status === 'requires_input' || active.status === 'processing';
+        var isVerified = active.status === 'verified';
+        var isRedacted = Boolean(isVerified && active.redacted_at);
+        var isCanceled = active.status === 'canceled' || active.status === 'expired';
+        var stateCls = isPending ? 'is-pending' : isRedacted ? 'is-redacted' : isVerified ? 'is-verified' : isCanceled ? 'is-canceled' : '';
+
+        if (ioOutputPanelEl) ioOutputPanelEl.className = 'scb-io-panel scb-io-panel-output ' + stateCls;
+        if (ioOutputPillEl) {
+          ioOutputPillEl.className = 'scb-io-pill scb-io-pill-output ' + stateCls;
+          ioOutputPillEl.textContent = isPending
+            ? 'Output · Pending User'
+            : isRedacted
+              ? 'Output · Redacted Report'
+              : isVerified
+                ? 'Output · Verification Report'
+                : 'Output · ' + String(active.status || 'closed').toUpperCase();
+        }
+        if (ioStatusBadgeEl) {
+          ioStatusBadgeEl.className = 'scb-badge scb-badge-' + (isRedacted ? 'purple' : badgeTone(active.status));
+          ioStatusBadgeEl.textContent = isRedacted ? 'VERIFIED · REDACTED' : isVerified ? 'VERIFIED ✓' : String(active.status || '').toUpperCase();
+        }
+        if (ioActionBoxEl) ioActionBoxEl.className = 'scb-io-action-box' + (isPending ? ' is-ready' : '');
+
+        // Demote Create button while a pending session is waiting so Open Hosted Flow is the sole orange CTA
+        if (submitBtn && !submitBtn.disabled) {
+          if (isPending) {
+            submitBtn.className = 'scb-btn scb-btn-outline';
+            submitBtn.textContent = '+ Create Another Identity Session';
+          } else {
+            submitBtn.className = 'scb-btn scb-btn-primary';
+            submitBtn.textContent = '+ Create New 23Pass Identity Session →';
+          }
+        }
+        if (ioSubmitHintEl) ioSubmitHintEl.style.display = 'none';
+
+        var opts = active.options || {};
+        var countries = Array.isArray(opts.allowed_countries) ? opts.allowed_countries.join(', ') : 'AU';
+        var physCountries = Array.isArray(opts.allowed_physical_countries) ? opts.allowed_physical_countries.join(', ') : '';
+        var modeLabel = opts.biometric_only
+          ? 'Biometric Only'
+          : opts.allow_biometric
+            ? 'Biometric + ' + String(active.required_strength || 'standard').toUpperCase()
+            : String(active.required_strength || 'standard').toUpperCase();
+        var link = safeUrl(active.url);
+
+        if (ioActiveControlsEl) {
+          var metaPills =
+            '<span class="scb-code-pill" style="font-size:12px;">' + esc(active.id) + '</span>' +
+            '<span class="scb-badge scb-badge-blue">' + esc(modeLabel) + '</span>' +
+            '<span class="scb-badge scb-badge-slate">IDs: ' + esc(countries) + '</span>' +
+            (physCountries ? '<span class="scb-badge scb-badge-teal">IP: ' + esc(physCountries) + '</span>' : '') +
+            (active.client_reference_id ? '<span class="scb-submeta">Ref: <code>' + esc(active.client_reference_id) + '</code></span>' : '');
+
+          var actionBtns = '';
+          if (isPending) {
+            actionBtns =
+              (link !== '#'
+                ? '<a class="scb-btn scb-btn-primary scb-io-btn-grow" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Open Hosted Flow ↗</a>'
+                : '') +
+              '<button type="button" class="scb-btn scb-btn-outline" data-id-refresh="' + esc(active.id) + '">Refresh</button>' +
+              '<button type="button" class="scb-btn scb-btn-danger" data-id-cancel="' + esc(active.id) + '">Cancel</button>';
+          } else if (isVerified && !isRedacted) {
+            actionBtns =
+              '<button type="button" class="scb-btn scb-btn-purple scb-io-btn-grow" data-id-redact="' + esc(active.id) + '">Redact Claims</button>' +
+              '<button type="button" class="scb-btn scb-btn-outline" data-id-refresh="' + esc(active.id) + '">Refresh</button>';
+          } else {
+            actionBtns =
+              (isRedacted ? '<span class="scb-badge scb-badge-purple">✓ Ephemeral Claims Scrubbed</span>' : '') +
+              '<button type="button" class="scb-btn scb-btn-outline" data-id-refresh="' + esc(active.id) + '">Refresh Status</button>';
+          }
+
+          ioActiveControlsEl.innerHTML =
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">' +
+              '<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:' + (isPending ? 'var(--amber)' : isVerified ? 'var(--green)' : 'var(--muted)') + ';">' +
+                '<span class="scb-io-dot' + (isPending ? ' is-amber' : '') + '"></span>' +
+                (isPending ? 'Session Ready · Launch Hosted Verification' : isRedacted ? 'Session Verified &amp; Redacted' : isVerified ? 'Verification Complete · Report Ready' : 'Session ' + esc(active.status)) +
+              '</span>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">' + metaPills + '</div>' +
+            '<div class="scb-io-action-row">' + actionBtns + '</div>';
+        }
+
+        if (!ioOutputBodyEl) return;
+
+        if (outputViewMode === 'json') {
+          var httpLabel = isPending ? '201' : '200';
+          var objLabel = active.last_verification_report ? 'identity.verification_report' : 'identity.verification_session';
+          ioOutputBodyEl.innerHTML =
+            '<div class="scb-io-code-wrap scb-io-code-wrap-output">' +
+              '<div class="scb-io-code-bar">' +
+                '<div class="scb-io-code-bar-left">' +
+                  '<span class="scb-io-code-method">' + httpLabel + '</span>' +
+                  '<span class="scb-io-code-bar-path">' + esc(objLabel) + '</span>' +
+                '</div>' +
+              '</div>' +
+              '<pre class="scb-pre">' + esc(sessionOutputJson(active)) + '</pre>' +
+            '</div>';
+          return;
+        }
+
+        // Summary View
+        var report = active.last_verification_report;
+        if (report) {
+          var docCheck = report.document_check || {};
+          var selfieCheck = report.selfie_check || {};
+          var bankCheck = report.bank_check || {};
+          var returnedRows = [];
+          if (docCheck.status) returnedRows.push('<div class="scb-io-check-ok">✓ Document check: <strong>' + esc(docCheck.status) + '</strong></div>');
+          if (selfieCheck.status && selfieCheck.status !== 'not_required') {
+            returnedRows.push('<div class="scb-io-check-ok">✓ Selfie &amp; liveness: <strong>' + (selfieCheck.face_matched ? 'matched' : esc(selfieCheck.status)) + '</strong></div>');
+          }
+          if (bankCheck.status && bankCheck.status !== 'not_required') {
+            returnedRows.push('<div class="scb-io-check-ok">✓ APRA Bank check: <strong>' + esc(bankCheck.status) + '</strong></div>');
+          }
+          returnedRows.push('<div>✓ Storage: <strong>' + (docCheck.ephemeral_zero_storage !== false ? '0 bytes retained' : 'ephemeral') + '</strong></div>');
+          if (docCheck.doc_type) returnedRows.push('<div>• Doc type (consented): <code>' + esc(docCheck.doc_type) + '</code></div>');
+          if (report.identity_country) returnedRows.push('<div>• ID country (consented): <code>' + esc(report.identity_country) + '</code></div>');
+          if (report.country) returnedRows.push('<div>• IP country (consented): <code>' + esc(report.country) + '</code></div>');
+
+          var withheldRows = [];
+          if (!docCheck.doc_type) withheldRows.push('<div class="scb-io-check-withheld">✕ <code>doc_type</code>: <strong>null</strong></div>');
+          if (!docCheck.issuing_country && !report.identity_country) withheldRows.push('<div class="scb-io-check-withheld">✕ <code>issuing_country</code>: <strong>omitted</strong></div>');
+          if (!docCheck.nationality) withheldRows.push('<div class="scb-io-check-withheld">✕ <code>nationality / expiry</code>: <strong>omitted</strong></div>');
+          if (!report.country) withheldRows.push('<div class="scb-io-check-withheld">✕ <code>IP country / VPN</code>: <strong>omitted</strong></div>');
+          if (!report.disclosed_claims) withheldRows.push('<div class="scb-io-check-withheld">✕ <code>disclosed_claims</code>: <strong>' + (isRedacted ? 'redacted' : 'none') + '</strong></div>');
+          if (!withheldRows.length) {
+            withheldRows.push('<div>All optional metadata scopes were explicitly consented by the user.</div>');
+          }
+
+          ioOutputBodyEl.innerHTML =
+            '<div class="scb-io-output-card ' + (isRedacted ? 'is-redacted' : 'is-verified') + '">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+                '<strong style="font-size:13px;color:var(--green);">✓ Verified Human Assertion Returned</strong>' +
+                (report.verified_user_id ? '<span class="scb-badge scb-badge-slate" style="font-family:var(--mono);">' + esc(report.verified_user_id) + '</span>' : '') +
+              '</div>' +
+              '<div class="scb-io-proof-grid">' +
+                '<div class="scb-io-proof-col"><strong>Returned Assertions</strong>' + returnedRows.join('') + '</div>' +
+                '<div class="scb-io-proof-col"><strong>Withheld (Zero-Metadata Proof)</strong>' + withheldRows.join('') + '</div>' +
+              '</div>' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);">' +
+                '<span>Lane: <code>' + esc(report.verified_lane || active.required_strength || 'standard') + '</code>' + (report.receipt_hash ? ' · Receipt: <code>' + esc(String(report.receipt_hash).slice(0, 20)) + '…</code>' : '') + '</span>' +
+                (isRedacted ? '<strong style="color:var(--purple);">✓ Redacted on demand</strong>' : '<span>Switch to <strong>Raw JSON</strong> to inspect full report</span>') +
+              '</div>' +
+            '</div>';
+        } else if (isPending) {
+          ioOutputBodyEl.innerHTML =
+            '<div class="scb-io-output-card is-pending">' +
+              '<strong style="font-size:12.5px;color:var(--amber);">Awaiting User Completion on Hosted Flow</strong>' +
+              '<span class="scb-submeta" style="color:#78350f;">Click <strong>Open Hosted Flow ↗</strong> above to complete verification. As soon as you finish, this panel refreshes automatically with the structured Verification Report and raw JSON.</span>' +
+              (link !== '#' ? '<div style="font-family:var(--mono);font-size:11.5px;background:#fff;border:1px solid var(--amber-border);border-radius:6px;padding:6px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);">' + esc(link) + '</div>' : '') +
+            '</div>';
+        } else {
+          ioOutputBodyEl.innerHTML =
+            '<div class="scb-io-output-card">' +
+              '<strong style="font-size:12.5px;color:var(--navy);">Session Status: ' + esc(String(active.status || '').toUpperCase()) + '</strong>' +
+              '<span class="scb-submeta">No verification report was issued for this session. Create a fresh session above or switch to <strong>Raw JSON</strong> to inspect the session object.</span>' +
+            '</div>';
+        }
       }
 
       function renderFeed() {
+        renderOutputPanel();
         if (!feedEl) return;
         if (!sessions.length) {
-          feedEl.innerHTML = '<p class="scb-submeta" style="margin:8px 0;">No 23Pass Identity sessions created yet in this browser session. Use a preset above to create a live session.</p>';
+          feedEl.innerHTML = '<p class="scb-submeta" style="margin:6px 0;">No 23Pass Identity sessions created yet in this browser session. Create one above to start.</p>';
           return;
         }
         var html = '';
         for (var i = 0; i < sessions.length; i++) {
           var s = sessions[i];
+          var isSelected = s.id === selectedSessionId;
           var opts = s.options || {};
           var countries = Array.isArray(opts.allowed_countries) ? opts.allowed_countries.join(', ') : 'AU';
           var physCountries = Array.isArray(opts.allowed_physical_countries) ? opts.allowed_physical_countries.join(', ') : '';
@@ -1579,57 +1880,40 @@ export function renderIdentityPageScript(
           }
           var link = safeUrl(s.url);
           var report = s.last_verification_report;
-          var reportHtml = '';
-          if (report) {
-            var docCheck = report.document_check || {};
-            var disclosedItems = [];
-            if (docCheck.doc_type) disclosedItems.push('Doc: <code>' + esc(docCheck.doc_type) + '</code>');
-            if (report.identity_country) disclosedItems.push('ID Country: <code>' + esc(report.identity_country) + '</code>');
-            if (report.country) disclosedItems.push('IP Country: <code>' + esc(report.country) + '</code>');
-            if (report.disclosed_claims) disclosedItems.push('Disclosed Claims: <strong>Yes</strong>');
-            var disclosurePill = disclosedItems.length > 0
-              ? '<span class="scb-kv">' + disclosedItems.join(' · ') + '</span>'
-              : '<span class="scb-badge scb-badge-teal">Minimal Proof · Zero Unrequested Metadata</span>';
-            reportHtml =
-              '<div style="margin-top:10px;padding:12px;border-radius:8px;background:#fff;border:1px solid var(--green-border);">' +
-                '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">' +
-                  '<span class="scb-badge scb-badge-green">VERIFIED REPORT</span>' +
-                  '<span class="scb-kv">Subject: <code>' + esc(report.verified_user_id) + '</code></span>' +
-                  '<span class="scb-kv">Lane: <code>' + esc(report.verified_lane) + '</code></span>' +
-                  '<span class="scb-kv">Zero-Storage: <strong>' + (docCheck.ephemeral_zero_storage ? '0 bytes retained' : 'Yes') + '</strong></span>' +
-                  disclosurePill +
-                '</div>' +
-                '<pre class="scb-pre" style="margin-top:6px;">' + esc(JSON.stringify(report, null, 2)) + '</pre>' +
-              '</div>';
-          }
+          var reportBadge = report
+            ? '<span class="scb-badge scb-badge-green">Report Ready</span>'
+            : '';
           html +=
-            '<article class="scb-feed-item ' + (s.status === 'verified' ? 'scb-feed-item-verified' : s.status === 'canceled' || s.status === 'expired' ? 'scb-feed-item-blocked' : '') + '">' +
-              '<div class="scb-card-head" style="margin-bottom:8px;">' +
+            '<article class="scb-feed-item ' +
+              (s.status === 'verified' ? 'scb-feed-item-verified ' : s.status === 'canceled' || s.status === 'expired' ? 'scb-feed-item-blocked ' : '') +
+              (isSelected ? 'is-selected' : '') + '">' +
+              '<div class="scb-card-head" style="margin-bottom:6px;">' +
                 '<div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">' +
                   '<span class="scb-code-pill">' + esc(s.id) + '</span>' +
                   '<span class="scb-badge scb-badge-' + badgeTone(s.status) + '">' + esc(String(s.status || '').toUpperCase()) + '</span>' +
                   '<span class="scb-badge scb-badge-blue">' + esc(modeLabel) + '</span>' +
                   '<span class="scb-badge scb-badge-slate">IDs: ' + esc(countries) + '</span>' +
                   extraBadges +
+                  reportBadge +
                 '</div>' +
                 '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-                  (link !== '#' && s.status === 'requires_input'
-                    ? '<a class="scb-btn scb-btn-sm scb-btn-primary" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Open Hosted Flow ↗</a>'
+                  '<button type="button" class="scb-btn scb-btn-sm ' + (isSelected ? 'scb-btn-dark' : 'scb-btn-outline') + '" data-id-select="' + esc(s.id) + '">' + (isSelected ? 'Viewing Above ↑' : 'Inspect Output ↑') + '</button>' +
+                  (!isSelected && link !== '#' && s.status === 'requires_input'
+                    ? '<a class="scb-btn scb-btn-sm scb-btn-outline" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Open ↗</a>'
                     : '') +
                   '<button type="button" class="scb-btn scb-btn-sm scb-btn-outline" data-id-refresh="' + esc(s.id) + '">Refresh</button>' +
                   (s.status === 'requires_input'
                     ? '<button type="button" class="scb-btn scb-btn-sm scb-btn-danger" data-id-cancel="' + esc(s.id) + '">Cancel</button>'
                     : '') +
                   (s.status === 'verified' && !s.redacted_at
-                    ? '<button type="button" class="scb-btn scb-btn-sm scb-btn-outline" data-id-redact="' + esc(s.id) + '">Redact Claims</button>'
+                    ? '<button type="button" class="scb-btn scb-btn-sm scb-btn-purple" data-id-redact="' + esc(s.id) + '">Redact Claims</button>'
                     : '') +
                 '</div>' +
               '</div>' +
               '<div class="scb-submeta">' +
                 'Template: <code>' + esc(s.type) + '</code> · Ref: <code>' + esc(s.client_reference_id || '—') + '</code> · Scopes: <code>' + esc((s.required_scopes || []).join(', ') || 'au_human') + '</code>' +
-                (s.redacted_at ? ' · <span class="scb-badge scb-badge-slate">Redacted</span>' : '') +
+                (s.redacted_at ? ' · <span class="scb-badge scb-badge-purple">Redacted</span>' : '') +
               '</div>' +
-              reportHtml +
             '</article>';
         }
         feedEl.innerHTML = html;
@@ -1907,24 +2191,18 @@ export function renderIdentityPageScript(
               });
             })
             .then(function (res) {
-              if (receiptEl) {
-                receiptEl.className = 'scb-receipt show ' + (res.ok ? 'ok' : 'err');
-                var linkHtml = '';
-                if (res.ok && res.data && res.data.session && res.data.session.url) {
-                  var safeHosted = safeUrl(res.data.session.url);
-                  if (safeHosted !== '#') {
-                    linkHtml = '<a class="scb-btn scb-btn-sm scb-btn-primary" href="' + esc(safeHosted) + '" target="_blank" rel="noopener noreferrer">Launch Hosted Identity Flow ↗</a>';
-                  }
-                }
-                receiptEl.innerHTML =
-                  '<div class="scb-receipt-head"><span>' +
-                    (res.ok ? '23Pass Identity Session Created (HTTP ' + res.status + ' · ' + res.ms + ' ms)' : 'Session Creation Failed (HTTP ' + res.status + ')') +
-                  '</span>' + linkHtml + '</div>' +
-                  '<pre class="scb-pre">' + esc(JSON.stringify(res.data, null, 2)) + '</pre>';
-              }
               if (res.ok && res.data && res.data.session) {
-                upsertSession(res.data.session);
+                if (receiptEl) {
+                  receiptEl.className = 'scb-receipt';
+                  receiptEl.innerHTML = '';
+                }
+                upsertSession(res.data.session, true);
                 renderFeed();
+              } else if (receiptEl) {
+                receiptEl.className = 'scb-receipt show err';
+                receiptEl.innerHTML =
+                  '<div class="scb-receipt-head"><span>Session Creation Failed (HTTP ' + res.status + ' · ' + res.ms + ' ms)</span></div>' +
+                  '<pre class="scb-pre">' + esc(JSON.stringify(res.data, null, 2)) + '</pre>';
               }
             })
             .catch(function (err) {
@@ -1936,60 +2214,98 @@ export function renderIdentityPageScript(
             .finally(function () {
               if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.textContent = 'Create Live 23Pass Identity Session →';
               }
+              renderOutputPanel();
             });
         });
       }
 
-      if (feedEl) {
-        feedEl.addEventListener('click', function (e) {
-          var refreshTarget = e.target && e.target.closest ? e.target.closest('[data-id-refresh]') : null;
-          if (refreshTarget) {
-            var rid = refreshTarget.getAttribute('data-id-refresh');
-            if (rid) {
-              refreshTarget.disabled = true;
-              refreshOne(rid).finally(function () { refreshTarget.disabled = false; });
-            }
-            return;
-          }
-          var cancelTarget = e.target && e.target.closest ? e.target.closest('[data-id-cancel]') : null;
-          if (cancelTarget) {
-            var cid = cancelTarget.getAttribute('data-id-cancel');
-            if (cid) {
-              cancelTarget.disabled = true;
-              fetch('/api/identity/sessions/' + encodeURIComponent(cid) + '/cancel', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { Accept: 'application/json' }
-              })
-                .then(function (r) { return r.json(); })
-                .then(function (data) {
-                  if (data && data.session) { upsertSession(data.session); renderFeed(); }
-                })
-                .finally(function () { cancelTarget.disabled = false; });
-            }
-            return;
-          }
-          var redactTarget = e.target && e.target.closest ? e.target.closest('[data-id-redact]') : null;
-          if (redactTarget) {
-            var redId = redactTarget.getAttribute('data-id-redact');
-            if (redId) {
-              redactTarget.disabled = true;
-              fetch('/api/identity/sessions/' + encodeURIComponent(redId) + '/redact', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { Accept: 'application/json' }
-              })
-                .then(function (r) { return r.json(); })
-                .then(function (data) {
-                  if (data && data.session) { upsertSession(data.session); renderFeed(); }
-                })
-                .finally(function () { redactTarget.disabled = false; });
-            }
+      // Output format toggle (Summary / Raw JSON) & Copy Output button
+      for (var ovi = 0; ovi < ioOutViewBtns.length; ovi++) {
+        ioOutViewBtns[ovi].addEventListener('click', function () {
+          var mode = this.getAttribute('data-io-out-view');
+          if (mode === 'summary' || mode === 'json') {
+            outputViewMode = mode;
+            renderOutputPanel();
           }
         });
       }
+
+      if (ioCopyOutputBtn) {
+        ioCopyOutputBtn.addEventListener('click', function () {
+          var active = getActiveSession();
+          var text = sessionOutputJson(active);
+          if (!text) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).catch(function () {});
+          }
+          var prev = ioCopyOutputBtn.textContent;
+          ioCopyOutputBtn.textContent = 'Copied ✓';
+          setTimeout(function () { ioCopyOutputBtn.textContent = prev; }, 1600);
+        });
+      }
+
+      function handleSessionActionClick(e) {
+        var selectTarget = e.target && e.target.closest ? e.target.closest('[data-id-select]') : null;
+        if (selectTarget) {
+          var sid = selectTarget.getAttribute('data-id-select');
+          if (sid) {
+            selectedSessionId = sid;
+            renderFeed();
+            if (ioOutputPanelEl && ioOutputPanelEl.scrollIntoView) {
+              ioOutputPanelEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          }
+          return;
+        }
+        var refreshTarget = e.target && e.target.closest ? e.target.closest('[data-id-refresh]') : null;
+        if (refreshTarget) {
+          var rid = refreshTarget.getAttribute('data-id-refresh');
+          if (rid) {
+            refreshTarget.disabled = true;
+            refreshOne(rid).finally(function () { refreshTarget.disabled = false; });
+          }
+          return;
+        }
+        var cancelTarget = e.target && e.target.closest ? e.target.closest('[data-id-cancel]') : null;
+        if (cancelTarget) {
+          var cid = cancelTarget.getAttribute('data-id-cancel');
+          if (cid) {
+            cancelTarget.disabled = true;
+            fetch('/api/identity/sessions/' + encodeURIComponent(cid) + '/cancel', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { Accept: 'application/json' }
+            })
+              .then(function (r) { return r.json(); })
+              .then(function (data) {
+                if (data && data.session) { upsertSession(data.session, true); renderFeed(); }
+              })
+              .finally(function () { cancelTarget.disabled = false; });
+          }
+          return;
+        }
+        var redactTarget = e.target && e.target.closest ? e.target.closest('[data-id-redact]') : null;
+        if (redactTarget) {
+          var redId = redactTarget.getAttribute('data-id-redact');
+          if (redId) {
+            redactTarget.disabled = true;
+            fetch('/api/identity/sessions/' + encodeURIComponent(redId) + '/redact', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { Accept: 'application/json' }
+            })
+              .then(function (r) { return r.json(); })
+              .then(function (data) {
+                if (data && data.session) { upsertSession(data.session, true); renderFeed(); }
+              })
+              .finally(function () { redactTarget.disabled = false; });
+          }
+        }
+      }
+
+      if (feedEl) feedEl.addEventListener('click', handleSessionActionClick);
+      if (ioOutputPanelEl) ioOutputPanelEl.addEventListener('click', handleSessionActionClick);
 
       if (refreshAllBtn) {
         refreshAllBtn.addEventListener('click', function () {
@@ -2004,14 +2320,11 @@ export function renderIdentityPageScript(
 
       setInterval(function () {
         if (document.hidden) return;
+        syncPollBadge();
         var pending = sessions.filter(function (s) {
           return s.status === 'requires_input' || s.status === 'processing';
         });
-        if (!pending.length) {
-          if (pollBadge) pollBadge.textContent = 'Session scoped · All sessions settled';
-          return;
-        }
-        if (pollBadge) pollBadge.textContent = 'Live polling ' + pending.length + ' active session(s)…';
+        if (!pending.length) return;
         Promise.all(pending.slice(0, 4).map(function (s) { return refreshOne(s.id); }));
       }, 4000);
 
