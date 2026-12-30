@@ -78,14 +78,11 @@ export function renderHomePage(ctx: PageContext): string {
       <p>
         Explore how <strong>Harbour Conveyancing &amp; Advisory</strong> secures everyday client matter tracking,
         EOFY tax statements, PEXA trust disbursements, <strong>FIRB Global Passport onboarding</strong>,
-        <strong>@23pass.com.au practitioner desks</strong>, <strong>ARNECC VOI sessions (23Pass Identity)</strong>,
-        live caller &amp; settlement BSB anti-BEC screening (<strong>23Verify™</strong>), and encrypted settlement
-        document drops (<strong>23Vault™</strong>)—with zero DNS cutover and &lt;0.1 ms local sessions.
+        <strong>@23pass.com.au practitioner desks</strong>, <strong>Action Guard</strong> step-up approvals, and
+        <strong>ARNECC VOI sessions (23Pass Identity)</strong>—with zero DNS cutover and &lt;0.1 ms local sessions.
       </p>
       <div class="scb-hero-actions">
         <a class="scb-btn scb-btn-primary" href="/identity">Try ARNECC VOI &amp; Identity →</a>
-        <a class="scb-btn scb-btn-ghost-light" href="/verify-desk">Try Anti-BEC BSB Check →</a>
-        <a class="scb-btn scb-btn-ghost-light" href="/doc-vault">Try 23Vault™ PDFs →</a>
         <a class="scb-btn scb-btn-ghost-light" href="/biometric/passports">FIRB Passports →</a>
         <a class="scb-btn scb-btn-ghost-light" href="/email-locked/portal">Practitioner Lock →</a>
         <a class="scb-btn scb-btn-ghost-light" href="/actions">Action Guard</a>
@@ -118,8 +115,7 @@ export function renderHomePage(ctx: PageContext): string {
     ${renderPortalArchitectureDiagram({
       hostname: ctx.config.hostname,
       authOrigin: ctx.config.authOrigin,
-      verifyOrigin: ctx.config.verifyOrigin,
-      vaultOrigin: ctx.config.vaultOrigin,
+      identityOrigin: ctx.config.identityOrigin,
     })}
 
     <div class="scb-section-title">
@@ -301,92 +297,6 @@ export function renderHomePage(ctx: PageContext): string {
           for updating client authority caps and travel notices, plus live API testing in the <a href="/api-lab">API Lab</a>.
         </p>
         <a class="scb-btn scb-btn-sm scb-btn-dark" href="/actions#card-controls">Test Authority Controls →</a>
-      </div>
-    </div>
-
-    <div class="scb-section-title">
-      <h2>3. 23Verify™ Anti-Vishing &amp; Anti-BEC (<code>23verify.com.au</code>)</h2>
-      <span>Zero-SMS-link caller verification, APRA ADI BSB screening &amp; signed compliance receipts</span>
-    </div>
-
-    <div class="scb-grid scb-grid-3">
-      <div class="scb-card">
-        <div class="scb-card-head">
-          <h3>Client Desk Caller Verification</h3>
-          <span class="scb-badge scb-badge-blue">caller_verify · Zero SMS Links</span>
-        </div>
-        <p>
-          Read a live 6-character 23Verify™ code over the phone before changing settlement refund details or resetting
-          client access. Stops deepfake &amp; vishing calls and produces a signed SHA-256 receipt.
-        </p>
-        <a class="scb-btn scb-btn-sm scb-btn-primary" href="/verify-desk#caller-verify">Try Caller Verify →</a>
-      </div>
-
-      <div class="scb-card">
-        <div class="scb-card-head">
-          <h3>PEXA Trust &amp; Builder BSB Screening</h3>
-          <span class="scb-badge scb-badge-red">bsb_verify · APRA ADI Guard</span>
-        </div>
-        <p>
-          Screen settlement &amp; supplier BSBs in real time: approves APRA retail banks (CBA <code>062-000</code>,
-          NAB <code>082-001</code>) and hard-blocks non-ADI mule wallets (Wise <code>802-985</code>, Airwallex <code>774-001</code>).
-        </p>
-        <a class="scb-btn scb-btn-sm scb-btn-dark" href="/verify-desk#bsb-verify">Test BSB Screening →</a>
-      </div>
-
-      <div class="scb-card">
-        <div class="scb-card-head">
-          <h3>Out-of-Band Strong Disbursement Approval</h3>
-          <span class="scb-badge scb-badge-orange">action_approval · strong</span>
-        </div>
-        <p>
-          Context-bind high-value PEXA settlement releases or SMSF trust instructions to a Strong 3-factor challenge
-          with a tamper-evident JSON compliance receipt for Law Society / PI audit files.
-        </p>
-        <a class="scb-btn scb-btn-sm scb-btn-dark" href="/verify-desk#action-approval">Try Action Approval →</a>
-      </div>
-    </div>
-
-    <div class="scb-section-title">
-      <h2>4. 23Vault™ Encrypted Settlement &amp; Tax Documents (<code>23vault.com.au</code>)</h2>
-      <span>Sydney AES-256-GCM encrypted drops, PDF watermarks, client tax/payslip intake &amp; gated deal rooms</span>
-    </div>
-
-    <div class="scb-grid scb-grid-3">
-      <div class="scb-card">
-        <div class="scb-card-head">
-          <h3>Encrypted Settlement &amp; Contract PDF Drops</h3>
-          <span class="scb-badge scb-badge-orange">file_drop · Burn-After-1</span>
-        </div>
-        <p>
-          Encrypt synthetic Settlement Trust BSB Instructions, Contract Exchange Packs, and EOFY Tax Summaries in
-          Sydney with dynamic <code>23P-XXXXXXXX</code> PDF watermarks and burn-after-1-download auto-purge.
-        </p>
-        <a class="scb-btn scb-btn-sm scb-btn-primary" href="/doc-vault#file-drop">Create Encrypted PDF Drop →</a>
-      </div>
-
-      <div class="scb-card">
-        <div class="scb-card-head">
-          <h3>Client Tax &amp; Payslip Intake ("Reverse Drop")</h3>
-          <span class="scb-badge scb-badge-green">upload_request · Inbound</span>
-        </div>
-        <p>
-          Collect client ATO Notices of Assessment, TFN declarations, payslips, and trust deeds through a verified
-          encrypted link—never over insecure email attachments.
-        </p>
-        <a class="scb-btn scb-btn-sm scb-btn-dark" href="/doc-vault#upload-request">Try Client Upload Intake →</a>
-      </div>
-
-      <div class="scb-card">
-        <div class="scb-card-head">
-          <h3>Identity-Gated Deal Room URL Wrapper</h3>
-          <span class="scb-badge scb-badge-blue">url_wrapper · Zero Storage</span>
-        </div>
-        <p>
-          Wrap SharePoint due-diligence folders, Xero packs, or DocuSign envelopes behind verified Australian
-          identity with zero file storage, max-use caps, and instant revocation.
-        </p>
-        <a class="scb-btn scb-btn-sm scb-btn-dark" href="/doc-vault#url-wrapper">Wrap a Gated URL →</a>
       </div>
     </div>
   `;
@@ -1107,7 +1017,6 @@ export function renderEmailLockedPage(ctx: PageContext): string {
       <div class="scb-hero-actions">
         <button type="button" class="scb-btn scb-btn-primary" data-reset-23pass-cookie="1">Clear Cookie &amp; Re-Test @23pass.com.au Gate</button>
         <a class="scb-btn scb-btn-ghost-light" href="/identity">Try Email-Locked 23Pass Identity Session →</a>
-        <a class="scb-btn scb-btn-ghost-light" href="/verify-desk">Open 23Verify™ Anti-BEC Desk →</a>
       </div>
     </section>
 
@@ -2040,40 +1949,6 @@ const idRes = await fetch('${config.identityOrigin}/api/v1/identity/sessions', {
     allowed_countries: ['*'],
     return_url: 'https://${config.hostname}/identity',
   }),
-});
-
-// 4. 23Verify™ — create live Anti-Vishing / Anti-BEC BSB challenge
-const verifyRes = await fetch('${config.verifyOrigin}/api/v1/requests', {
-  method: 'POST',
-  headers: {
-    Authorization: \`Bearer \${process.env.PASS23_VERIFY_API_KEY!}\`, // sk_verify_...
-    'Content-Type': 'application/json',
-  },
-  body: JSON.stringify({
-    kind: 'bsb_verify',
-    action_summary: 'Confirm settlement trust BSB (42 Cremorne Rd)',
-    bsb: '062-000',
-    required_strength: 'standard',
-  }),
-});
-
-// 5. 23Vault™ — create AES-256-GCM encrypted settlement PDF drop
-const vaultRes = await fetch('${config.vaultOrigin}/api/v1/vault/links', {
-  method: 'POST',
-  headers: {
-    Authorization: \`Bearer \${process.env.PASS23_VAULT_API_KEY!}\`, // sk_vault_...
-    'Content-Type': 'application/json',
-  },
-  body: JSON.stringify({
-    mode: 'file_drop',
-    title: 'PEXA Settlement & Verified Trust BSB Instructions',
-    file_name: 'HCA-Settlement-Trust-BSB-Instructions.pdf',
-    file_mime_type: 'application/pdf',
-    file_content_base64: pdfBase64,
-    watermark_enabled: true,
-    max_downloads: 1,
-    required_strength: 'standard',
-  }),
 });`;
 
   return `
@@ -2091,8 +1966,7 @@ const vaultRes = await fetch('${config.vaultOrigin}/api/v1/vault/links', {
     ${renderPortalArchitectureDiagram({
       hostname: config.hostname,
       authOrigin: config.authOrigin,
-      verifyOrigin: config.verifyOrigin,
-      vaultOrigin: config.vaultOrigin,
+      identityOrigin: config.identityOrigin,
     })}
 
     <div class="scb-grid scb-grid-2" style="margin-bottom:20px;">
@@ -2107,8 +1981,6 @@ const vaultRes = await fetch('${config.vaultOrigin}/api/v1/vault/links', {
               <tr><td>Target Hostname</td><td><code>${escapeHtml(config.hostname)}</code></td></tr>
               <tr><td>Auth Origin</td><td><code>${escapeHtml(config.authOrigin)}</code></td></tr>
               <tr><td>Identity API Origin</td><td><code>${escapeHtml(config.identityOrigin)}</code></td></tr>
-              <tr><td>23Verify™ Origin</td><td><code>${escapeHtml(config.verifyOrigin)}</code></td></tr>
-              <tr><td>23Vault™ Origin</td><td><code>${escapeHtml(config.vaultOrigin)}</code></td></tr>
               <tr><td>Publishable Site Key</td><td><code>${config.siteKey ? escapeHtml(config.siteKey) : 'Not set'}</code></td></tr>
               <tr><td>Mode / Strategy</td><td><code>${escapeHtml(policySummary.mode ?? '—')}</code> / <code>${escapeHtml(policySummary.routeStrategy ?? '—')}</code></td></tr>
               <tr><td>Default Gate Policy</td><td><code>${escapeHtml(policySummary.gatePolicy ?? '—')}</code> (VPN block: <strong>${policySummary.blockAuVpns === null ? '—' : policySummary.blockAuVpns ? 'ON' : 'OFF'}</strong>)</td></tr>
@@ -2137,6 +2009,8 @@ const vaultRes = await fetch('${config.vaultOrigin}/api/v1/vault/links', {
               <tr><td>Enterprise SSO Demo</td><td><a href="${escapeHtml(config.ssoDemoOrigin)}" target="_blank" rel="noopener noreferrer">${escapeHtml(config.ssoDemoOrigin)} ↗</a></td></tr>
               <tr><td>Login Edge Demo</td><td><a href="${escapeHtml(config.loginDemoOrigin)}" target="_blank" rel="noopener noreferrer">${escapeHtml(config.loginDemoOrigin)} ↗</a></td></tr>
               <tr><td>OIDC Playground</td><td><a href="${escapeHtml(config.playgroundOidcOrigin)}" target="_blank" rel="noopener noreferrer">${escapeHtml(config.playgroundOidcOrigin)} ↗</a></td></tr>
+              <tr><td>23Verify™ (Anti-BEC)</td><td><a href="${escapeHtml(config.verifyOrigin)}" target="_blank" rel="noopener noreferrer">${escapeHtml(config.verifyOrigin)} ↗</a></td></tr>
+              <tr><td>23Vault™ (Encrypted Docs)</td><td><a href="${escapeHtml(config.vaultOrigin)}" target="_blank" rel="noopener noreferrer">${escapeHtml(config.vaultOrigin)} ↗</a></td></tr>
             </tbody>
           </table>
         </div>

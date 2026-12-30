@@ -30,8 +30,6 @@ export interface PageRenderOptions {
     | 'email-locked'
     | 'identity'
     | 'actions'
-    | 'verify-desk'
-    | 'doc-vault'
     | 'api-lab'
     | 'setup';
   config: DemoPortalConfig;
@@ -119,8 +117,6 @@ export function renderLayout(opts: PageRenderOptions): string {
     { id: 'email-locked', href: '/email-locked/portal', label: 'Practitioners', tag: '@23pass' },
     { id: 'identity', href: '/identity', label: 'VOI & Identity', tag: 'KYC API' },
     { id: 'actions', href: '/actions', label: 'Action Guard', tag: 'SDK' },
-    { id: 'verify-desk', href: '/verify-desk', label: '23Verify™', tag: 'Anti-BEC' },
-    { id: 'doc-vault', href: '/doc-vault', label: '23Vault™', tag: 'Docs' },
     { id: 'api-lab', href: '/api-lab', label: 'API Lab' },
     { id: 'setup', href: '/setup', label: 'Architecture' },
   ];
@@ -142,7 +138,7 @@ export function renderLayout(opts: PageRenderOptions): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${opts.activeNav === 'home' ? 'Harbour Conveyancing & Advisory · 23Pass™ Live Demo' : `${escapeHtml(opts.title)} · Harbour Conveyancing & Advisory (23Pass™ Demo)`}</title>
-  <meta name="description" content="Live Australian Conveyancing, Legal & Accounting portal demonstrating 23Pass™ Route Guard (@23pass/node), Action Guard (/sdk.js), 23Pass Identity (ARNECC VOI & Global Passports), 23Verify™ (Anti-BEC BSB & Caller Checks), and 23Vault™ (Encrypted Settlement & Tax Documents)." />
+  <meta name="description" content="Live Australian Conveyancing, Legal & Accounting portal demonstrating 23Pass™ Route Guard (@23pass/node), Action Guard (/sdk.js), and 23Pass Identity (ARNECC VOI & Global Passports)." />
   <style${nonceAttr}>
     :root {
       --navy: #0b2239;
@@ -789,6 +785,8 @@ export function renderLayout(opts: PageRenderOptions): string {
         <a class="scb-suite-link" href="${escapeHtml(config.ssoDemoOrigin)}" target="_blank" rel="noopener noreferrer">Enterprise SSO ↗</a>
         <a class="scb-suite-link" href="${escapeHtml(config.loginDemoOrigin)}" target="_blank" rel="noopener noreferrer">Login Edge ↗</a>
         <a class="scb-suite-link" href="${escapeHtml(config.playgroundOidcOrigin)}" target="_blank" rel="noopener noreferrer">OIDC Playground ↗</a>
+        <a class="scb-suite-link" href="${escapeHtml(config.verifyOrigin)}" target="_blank" rel="noopener noreferrer">23Verify™ ↗</a>
+        <a class="scb-suite-link" href="${escapeHtml(config.vaultOrigin)}" target="_blank" rel="noopener noreferrer">23Vault™ ↗</a>
       </div>
     </nav>
     <div class="scb-container">
@@ -851,8 +849,8 @@ export function renderLayout(opts: PageRenderOptions): string {
         <div>
           <strong>Harbour Conveyancing &amp; Advisory</strong> is a synthetic Australian conveyancing, legal &amp; accounting portal built to showcase
           <a href="https://23pass.com.au" target="_blank" rel="noopener noreferrer">23Pass™</a>
-          <strong>Route Guard</strong> (<code>@23pass/node</code>), <strong>Action Guard</strong> (<code>/sdk.js</code>),
-          <strong>23Pass Identity</strong>, <strong>23Verify™</strong>, and <strong>23Vault™</strong>.
+          <strong>Route Guard</strong> (<code>@23pass/node</code>), <strong>Action Guard</strong> (<code>/sdk.js</code>), and
+          <strong>23Pass Identity</strong>.
           No real matters, trust funds, or client data are stored.
         </div>
         <div>
@@ -872,6 +870,10 @@ export function renderLayout(opts: PageRenderOptions): string {
         <a href="${escapeHtml(config.loginDemoOrigin)}" target="_blank" rel="noopener noreferrer">Login Edge ↗</a>
         <span>·</span>
         <a href="${escapeHtml(config.playgroundOidcOrigin)}" target="_blank" rel="noopener noreferrer">OIDC Playground ↗</a>
+        <span>·</span>
+        <a href="${escapeHtml(config.verifyOrigin)}" target="_blank" rel="noopener noreferrer">23Verify™ ↗</a>
+        <span>·</span>
+        <a href="${escapeHtml(config.vaultOrigin)}" target="_blank" rel="noopener noreferrer">23Vault™ ↗</a>
       </div>
     </div>
   </footer>

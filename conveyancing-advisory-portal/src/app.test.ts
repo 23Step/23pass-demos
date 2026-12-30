@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createDemoPortalApp } from './app.js';
 import { computeEmailFilterPolicyDigest, loadDemoPortalConfig } from './config.js';
-import { DEMO_VAULT_PDF_TEMPLATES, generateDemoPortalPdf } from './sample-pdf.js';
 import { escapeHtml } from './views/layout.js';
 
 describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
@@ -82,8 +81,6 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
       '/email-locked/portal',
       '/identity',
       '/actions',
-      '/verify-desk',
-      '/doc-vault',
       '/api-lab',
       '/setup',
     ]) {
@@ -93,6 +90,37 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
       assert.equal(res.headers.get('X-Frame-Options'), 'DENY');
       const html = await res.text();
       assert.ok(html.includes('Harbour Conveyancing &amp; Advisory'), `Expected brand on ${path}`);
+      if (path === '/') {
+        // 23Verify™ and 23Vault™ live as external links in the top suite bar, not in the portal nav
+        const suiteBarMatch = html.match(/<nav class="scb-suite-bar"[\s\S]*?<\/nav>/);
+        assert.ok(suiteBarMatch, 'Expected top suite bar');
+        assert.ok(
+          suiteBarMatch[0].includes('href="https://www.23verify.com.au" target="_blank" rel="noopener noreferrer">23Verify™ ↗</a>'),
+          'Expected external 23Verify™ link in top suite bar',
+        );
+        assert.ok(
+          suiteBarMatch[0].includes('href="https://www.23vault.com.au" target="_blank" rel="noopener noreferrer">23Vault™ ↗</a>'),
+          'Expected external 23Vault™ link in top suite bar',
+        );
+        const navMatch = html.match(/<nav class="scb-nav"[\s\S]*?<\/nav>/);
+        assert.ok(navMatch, 'Expected portal navigation');
+        assert.ok(!navMatch[0].includes('/verify-desk'), 'Expected /verify-desk removed from portal nav');
+        assert.ok(!navMatch[0].includes('/doc-vault'), 'Expected /doc-vault removed from portal nav');
+        assert.ok(!navMatch[0].includes('23Verify'), 'Expected 23Verify™ removed from portal nav');
+        assert.ok(!navMatch[0].includes('23Vault'), 'Expected 23Vault™ removed from portal nav');
+      }
+    }
+
+    for (const removedPath of [
+      '/verify-desk',
+      '/verify-desk/bsb-verify',
+      '/doc-vault',
+      '/doc-vault/file-drop',
+      '/api/verify-desk/requests',
+      '/api/doc-vault/links',
+    ]) {
+      const removedRes = await app.fetch(new Request(`https://try23pass.com.au${removedPath}`));
+      assert.equal(removedRes.status, 404, `Expected 404 for removed route ${removedPath}`);
     }
 
     const notFoundRes = await app.fetch(new Request('https://try23pass.com.au/unknown-route'));
@@ -175,14 +203,12 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal((await misconf.fetch(new Request('https://try23pass.com.au/'))).status, 503);
   });
 
-  it('isolates Identity/Verify/Vault sessions per HMAC cookie, blocks IDOR, CSRF, custom uploads, phishing URLs, and oversized bodies', async () => {
+  it('isolates Identity sessions per HMAC cookie, blocks IDOR, CSRF, oversized bodies, and enforces rate limits', async () => {
     const upstreamCalls: Array<{ url: string; body: Record<string, unknown> | null }> = [];
     const cfg = loadDemoPortalConfig({
       NODE_ENV: 'production',
       PASS23_SITE_KEY: 'pk_test_demo',
       PASS23_SECRET_KEY: 'sk_test_secret_demo_key_1234',
-      PASS23_VERIFY_API_KEY: 'sk_verify_test_key_1234',
-      PASS23_VAULT_API_KEY: 'sk_vault_test_key_1234',
     });
     cfg.fetchImpl = async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -236,84 +262,6 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
           status: 'verified',
           url: 'https://auth.23pass.com/id/vs_demo_1',
           required_strength: 'standard',
-        });
-      }
-      if (url.endsWith('/api/v1/requests')) {
-        return Response.json(
-          {
-            request: {
-              id: 'vreq_iso_1',
-              org_id: 'org_1',
-              kind: 'bsb_verify',
-              short_code: 'ISO-111',
-              action_summary: 'BSB check',
-              recipient_label: null,
-              external_ref: null,
-              required_strength: 'standard',
-              expected_phone_masked: null,
-              expected_bsb_formatted: '062-000',
-              expected_bank_masked: 'CBA · •••• 9210',
-              expected_bank_institution: 'Commonwealth Bank (CBA)',
-              bsb_classification: 'apra_adi',
-              bsb_warning: null,
-              amount_aud: 1000,
-              bank_deposit_sent: false,
-              bank_deposit_confirmed: false,
-              status: 'pending',
-              verified_user_id: null,
-              verified_lane: null,
-              verified_strength: null,
-              verified_country: null,
-              verified_is_au_vpn: false,
-              verified_at: null,
-              receipt_hash: null,
-              confirm_url: 'https://www.23verify.com.au/c/ISO-111',
-              expires_at: new Date().toISOString(),
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            },
-          },
-          { status: 201 },
-        );
-      }
-      if (url.endsWith('/api/v1/vault/links')) {
-        return Response.json(
-          {
-            link: {
-              id: 'vlnk_iso_1',
-              slug: 'slug-iso-1',
-              org_id: 'org_1',
-              mode: 'file_drop',
-              title: 'Settlement PDF',
-              description: null,
-              required_strength: 'standard',
-              has_recipient_lock: false,
-              recipient_phone_masked: null,
-              target_url_masked: null,
-              file_name: 'HCA-Settlement-Trust-BSB-Instructions.pdf',
-              file_mime_type: 'application/pdf',
-              file_size_bytes: 1200,
-              file_sha256: 'abc',
-              watermark_enabled: true,
-              max_downloads: 1,
-              download_count: 0,
-              status: 'active',
-              vault_url: 'https://www.23vault.com.au/d/slug-iso-1',
-              expires_at: new Date().toISOString(),
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            },
-          },
-          { status: 201 },
-        );
-      }
-      if (url.includes('/uploads/ev_1/download')) {
-        return new Response('<html><script>alert(1)</script></html>', {
-          status: 200,
-          headers: {
-            'Content-Type': 'text/html',
-            'Content-Disposition': 'inline; filename="../evil.html"',
-          },
         });
       }
       return new Response('Not found', { status: 404 });
@@ -405,85 +353,6 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
       404,
     );
 
-    const bsbCreate = await app.fetch(
-      new Request('https://try23pass.com.au/api/verify-desk/requests', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: 'https://try23pass.com.au',
-          Cookie: cookieA,
-        },
-        body: JSON.stringify({
-          kind: 'bsb_verify',
-          actionSummary: 'Confirm conveyancing BSB',
-          bsb: '062-000',
-          accountNumber: '10489210',
-          send_bank_deposit_now: true,
-          webhook_url: 'https://attacker.example.com/ssrf',
-        }),
-      }),
-    );
-    assert.equal(bsbCreate.status, 201);
-    const bsbCall = upstreamCalls.find((c) => c.url.endsWith('/api/v1/requests'));
-    assert.equal(bsbCall?.body?.send_bank_deposit_now, false);
-    assert.equal(bsbCall?.body?.webhook_url, undefined);
-
-    const customPdfRes = await app.fetch(
-      new Request('https://try23pass.com.au/api/doc-vault/links', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: 'https://try23pass.com.au',
-          Cookie: cookieA,
-        },
-        body: JSON.stringify({
-          mode: 'file_drop',
-          title: 'Custom PDF',
-          fileContentBase64: Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64'),
-        }),
-      }),
-    );
-    assert.equal(customPdfRes.status, 400);
-
-    const evilWrap = await app.fetch(
-      new Request('https://try23pass.com.au/api/doc-vault/links', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: 'https://try23pass.com.au',
-          Cookie: cookieA,
-        },
-        body: JSON.stringify({
-          mode: 'url_wrapper',
-          title: 'Bad Redirect',
-          targetUrl: 'https://evil.example.com/phish',
-        }),
-      }),
-    );
-    assert.equal(evilWrap.status, 400);
-
-    const vaultCreate = await app.fetch(
-      new Request('https://try23pass.com.au/api/doc-vault/links', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: 'https://try23pass.com.au',
-          Cookie: cookieA,
-        },
-        body: JSON.stringify({ mode: 'file_drop', title: 'Settlement Pack' }),
-      }),
-    );
-    assert.equal(vaultCreate.status, 201);
-    const dlRes = await app.fetch(
-      new Request('https://try23pass.com.au/api/doc-vault/links/vlnk_iso_1/uploads/ev_1/download', {
-        headers: { Cookie: cookieA },
-      }),
-    );
-    assert.equal(dlRes.status, 200);
-    assert.equal(dlRes.headers.get('Content-Type'), 'application/octet-stream');
-    assert.equal(dlRes.headers.get('Content-Security-Policy'), "default-src 'none'; sandbox");
-    assert.equal(dlRes.headers.get('Content-Disposition'), 'attachment; filename="evil.html"');
-
     const csrfRes = await app.fetch(
       new Request('https://try23pass.com.au/api/demo/reset-session', {
         method: 'POST',
@@ -503,22 +372,6 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
       }),
     );
     assert.equal(hugeBody.status, 413);
-
-    const phishRes = await app.fetch(
-      new Request('https://try23pass.com.au/api/verify-desk/requests', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: 'https://try23pass.com.au',
-          Cookie: cookieA,
-        },
-        body: JSON.stringify({
-          kind: 'caller_verify',
-          actionSummary: 'Click https://evil.example/reset now',
-        }),
-      }),
-    );
-    assert.equal(phishRes.status, 400);
 
     // Tight per-IP rate limit: 5 creations allowed per 10 min (2 already used above; 3 more succeed, 6th returns 429)
     for (let i = 0; i < 3; i++) {
@@ -730,16 +583,7 @@ describe('@23pass/demo-conveyancing-advisory unit & security tests', () => {
     assert.equal(partialBank.status, 400);
   });
 
-  it('generates valid synthetic Conveyancing & Tax PDF 1.4 documents and escapes HTML', () => {
-    assert.equal(DEMO_VAULT_PDF_TEMPLATES.length, 3);
-    for (const tpl of DEMO_VAULT_PDF_TEMPLATES) {
-      const bytes = generateDemoPortalPdf(tpl);
-      const text = Buffer.from(bytes).toString('utf-8');
-      assert.ok(text.startsWith('%PDF-1.4\n'));
-      assert.ok(text.includes('xref\n'));
-      assert.ok(text.includes('%%EOF\n'));
-      assert.ok(text.includes('HARBOUR CONVEYANCING & ADVISORY'));
-    }
+  it('escapes HTML safely', () => {
     assert.equal(
       escapeHtml('<script>alert("xss")</script>'),
       '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;',
