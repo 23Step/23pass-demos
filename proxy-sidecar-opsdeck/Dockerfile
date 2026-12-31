@@ -41,6 +41,12 @@ ENV PORT=8080
 ENV UPSTREAM_PORT=8081
 ENV SIDECAR_PORT=2323
 
+# Strip unused build-time package managers (npm/npx/corepack/yarn) from the runtime image
+# to minimise attack surface and eliminate bundled npm dependency CVEs.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+           /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg
+
 COPY --from=prod-deps --chown=node:node /app/package.json ./package.json
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/dist ./dist
