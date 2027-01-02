@@ -3,7 +3,7 @@ set -euo pipefail
 
 PUBLIC_PORT="${PORT:-8080}"
 UPSTREAM_PORT="${UPSTREAM_PORT:-8081}"
-SIDECAR_PORT="${SIDECAR_PORT:-2323}"
+SIDECAR_PORT="${PASS23_SIDECAR_PORT:-${SIDECAR_PORT:-2323}}"
 DEMO_HOSTNAME="${PASS23_DEMO_AUTHD_HOSTNAME:-authd.try23pass.com.au}"
 
 if ! [[ "$PUBLIC_PORT" =~ ^[0-9]+$ ]]; then
@@ -105,7 +105,7 @@ if [[ "$HAS_KEYS" == "true" ]]; then
   PASS23_PROXY_MODE="nginx" \
   PASS23_PROXY_TYPE="nginx" \
   PASS23_DEFAULT_HOSTNAME="${DEMO_HOSTNAME}" \
-  node /sidecar/node_modules/@23pass/authd/dist/server.js &
+  node /app/sidecar/node_modules/@23pass/authd/dist/server.js &
   PIDS+=($!)
 
   wait_for_http "23pass-authd" "http://127.0.0.1:${SIDECAR_PORT}/healthz"
