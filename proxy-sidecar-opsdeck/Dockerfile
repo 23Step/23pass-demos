@@ -6,7 +6,7 @@
 #   3. Unmodified zero-SDK DevOps Suite upstream (127.0.0.1:8081, zero @23pass/*)
 # =============================================================================
 
-FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS builder
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json tsconfig.json tsconfig.build.json ./
@@ -15,19 +15,19 @@ RUN npm ci --ignore-scripts
 COPY src ./src
 RUN npm run build
 
-FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS prod-deps
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS prod-deps
 WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
 
-FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS sidecar-deps
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS sidecar-deps
 WORKDIR /app/sidecar
 
 COPY sidecar/package.json sidecar/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
 
-FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS runtime
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS runtime
 WORKDIR /app
 
 # Install NGINX with http_auth_request_module (runs non-root as USER node on port 8080)
